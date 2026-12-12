@@ -1,0 +1,736 @@
+# Copyright 2026 Lotus AI Works LLC. Proprietary and confidential.
+openapi: 3.1.0
+jsonSchemaDialect: https://json-schema.org/draft/2020-12/schema
+info:
+  title: Safi Business Dashboard
+  version: 1.0.0
+  summary: Make a dashboard of counted business events from a registered Template, read its figures, and ask it questions.
+  description: |
+    Copyright 2026 Lotus AI Works LLC. Proprietary and confidential.
+
+    The Safi Business Dashboard turns a registered Dashboard Template into a dashboard for one business.
+    Every figure is a count of that business's events, by day or by week.
+
+    The Service calls the four standard Gateway operations (Standard Instantiation Interface, `spec/instantiation.openapi.yaml`)
+    with the caller's own sign-in token, never a token of its own:
+    `register_template`, `get_template`, `register_instance` and `get_instance`.
+    This file describes the six operations the Service adds (and `get_page_ticket`, a helper of `get_dashboard`).
+
+    How to use it, in order:
+    1. Register a Dashboard Template with the Gateway (`register_template`), or start a conversation with `ask_dashboard` (dashboard_guid null) and let the AI do it.
+    2. `create_dashboard` makes a dashboard from that Template and registers it as an Instance.
+    3. `get_dashboard` reads it. `get_figures` returns its counts between two dates.
+    4. `ask_dashboard` answers a question about one dashboard, in words and with a chart.
+    5. `refresh_dashboard` and `load_sample_events` are for the Service's own timer and for tests.
+
+    Rules that hold for every operation:
+    - The Service holds no dashboard of its own. Figures, layout and refresh all come from the Template.
+    - A dashboard only reads. Nothing it does can add, change or remove a business's event.
+    - A dashboard shows one business's figures. It cannot read another business's database.
+    - A Template holds no SQL, and no value from a Template is ever joined into the text of a query. Every value is a query parameter.
+    - Only events with outcome `ok` are counted.
+    - The AI cannot query ClickHouse. It can only ask for the figures in the dashboard's own Template.
+    - A dashboard never changes after it is created. A changed Template is a new Template and a new dashboard. There is no update or delete.
+    - The owner of a dashboard is the signed-in caller, taken from the sign-in token and never from the request body. Anyone else gets 404.
+    - Never send a password, a key, a token or an Owner's private content. A Template that contains one is refused (`secret-found`).
+    - Dates are `YYYY-MM-DD` in UTC. `from` is included, `to` is not. A week is labelled by its Monday.
+    - Every refusal has the same shape (`Problem`) and leaves nothing stored.
+servers:
+  - url: /v1
+security:
+  - bearerAuth: []
+tags:
+  - name: Dashboards
+    description: Make, read and refresh dashboards. `page-ticket` is a helper of `get_dashboard` that lets the web app show the dashboard's page.
+  - name: Figures
+    description: The counts a dashboard shows.
+  - name: Questions
+    description: Ask the AI about a dashboard.
+  - name: Test
+    description: Only when the Service runs in test mode.
+
+paths:
+  /dashboards:
+    post:
+      tags: [Dashboards]
+      operationId: create_dashboard
+      summary: Make a dashboard from a registered Template and register it as an Instance.
+      description: >
+        Call this to make a dashboard for one business.
+        The Service fetches the Template through the Gateway (`get_template`) with the caller's token,
+        checks it again against the Dashboard Template schema, and refuses it if a layout ID names no figure (`layout-names-nothing`)
+        or if any text in it looks like a secret (`secret-found`).
+        It then registers the Instance through the Gateway (`register_instance`) with the caller's token and the same Idempotency-Key,
+        and stores the dashboard for the caller. `business` defaults to the Template's `business` and must be a business the Service is configured for.
+        Sending the same Idempotency-Key again returns the dashboard already made. Writes the event `dashboard.created`.
+      parameters:
+        - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CreateDashboardRequest'
+      responses:
+        '201':
+          description: Made.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Dashboard'
+        '200':
+          description: This Idempotency-Key was used before. The dashboard made then is returned and nothing new is made.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Dashboard'
+        '400':
+          $ref: '#/components/responses/Invalid'
+        '401':
+          $ref: '#/components/responses/NotSignedIn'
+        '403':
+          $ref: '#/components/responses/NotAllowed'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '502':
+          $ref: '#/components/responses/UpstreamFailed'
+
+  /dashboards/{dashboard_guid}:
+    get:
+      tags: [Dashboards]
+      operationId: get_dashboard
+      summary: Read one dashboard.
+      description: >
+        Call this to find a dashboard's address, its Template, its figures and layout, and when it last refreshed.
+        Only the owner can read it; anyone else gets 404.
+      parameters:
+        - $ref: '#/components/parameters/DashboardGuid'
+      responses:
+        '200':
+          description: The dashboard.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Dashboard'
+        '401':
+          $ref: '#/components/responses/NotSignedIn'
+        '404':
+          $ref: '#/components/responses/NotFound'
+
+  /dashboards/{dashboard_guid}/figures:
+    get:
+      tags: [Figures]
+      operationId: get_figures
+      summary: Return one or more of a dashboard's figures, by day or week, between two dates.
+      description: >
+        Call this for the numbers. Each figure is counted with the period (`day` or `week`) its Template gives it.
+        Periods with no events are returned with a count of zero, so a figure has one point per day or week between the dates.
+        A figure ID that is not on this dashboard is refused with `not-on-dashboard`. Only the owner can read it.
+      parameters:
+        - $ref: '#/components/parameters/DashboardGuid'
+        - name: figures
+          in: query
+          required: false
+          description: Comma-separated figure IDs. Leave out for every figure on the dashboard.
+          style: form
+          explode: false
+          schema:
+            type: array
+            items:
+              $ref: '#/components/schemas/Id'
+            minItems: 1
+          example: visits,enquiries
+        - name: from
+          in: query
+          required: true
+          description: First day to count, included (UTC).
+          schema:
+            $ref: '#/components/schemas/Date'
+        - name: to
+          in: query
+          required: true
+          description: Day to stop at, not included (UTC). Must be after `from`.
+          schema:
+            $ref: '#/components/schemas/Date'
+      responses:
+        '200':
+          description: The figures.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Figures'
+        '400':
+          $ref: '#/components/responses/Invalid'
+        '401':
+          $ref: '#/components/responses/NotSignedIn'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '502':
+          $ref: '#/components/responses/UpstreamFailed'
+
+  /dashboards/{dashboard_guid}/refresh:
+    post:
+      tags: [Dashboards]
+      operationId: refresh_dashboard
+      summary: Count every figure again and redraw the dashboard's page.
+      description: >
+        The Service calls this itself, on its own timer, as an internal function. The HTTP form is accepted only in test mode,
+        and only for the dashboard's owner; otherwise it is refused with `test-mode-only`.
+        It recounts every figure, rewrites the page's data, rebuilds the page and writes the event `dashboard.refreshed`.
+      parameters:
+        - $ref: '#/components/parameters/DashboardGuid'
+      responses:
+        '200':
+          description: Refreshed.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RefreshResult'
+        '401':
+          $ref: '#/components/responses/NotSignedIn'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '502':
+          $ref: '#/components/responses/UpstreamFailed'
+
+  /dashboards/{dashboard_guid}/page-ticket:
+    get:
+      tags: [Dashboards]
+      operationId: get_page_ticket
+      summary: Get a short-lived ticket to show the dashboard's page.
+      description: >
+        A helper of `get_dashboard`. The web app calls it, then opens `/pages/<slug>/?ticket=<ticket>`.
+        The Service sets a cookie that is valid only for that page. Only the owner can get a ticket.
+      parameters:
+        - $ref: '#/components/parameters/DashboardGuid'
+      responses:
+        '200':
+          description: The ticket.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PageTicket'
+        '401':
+          $ref: '#/components/responses/NotSignedIn'
+        '404':
+          $ref: '#/components/responses/NotFound'
+
+  /ask:
+    post:
+      tags: [Questions]
+      operationId: ask_dashboard
+      summary: Send a question to the AI and stream the answer, with a chart.
+      description: >
+        With a `dashboard_guid`, the AI gets exactly one tool, `get_figures`, for that dashboard only, and every number in its answer comes from it.
+        A question about something the dashboard does not hold is answered in words that say so, and the Service writes `question.refused`.
+        Otherwise it writes `question.answered`. The chart is described in an OpenUI Lang block in the answer.
+        With `dashboard_guid` null this is the setup conversation: the AI can register a Template, make a dashboard and read it
+        (`register_template` through the Gateway, `create_dashboard` and `get_dashboard`), all with the caller's token.
+        The answer is a stream of server-sent events. Each event's data is one JSON object, in one of the shapes of `AskEvent`.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/AskRequest'
+      responses:
+        '200':
+          description: The answer, streamed. The last event is `done` or `error`.
+          content:
+            text/event-stream:
+              schema:
+                description: Server-sent events. Each `data:` line holds one `AskEvent` as JSON.
+                type: string
+        '400':
+          $ref: '#/components/responses/Invalid'
+        '401':
+          $ref: '#/components/responses/NotSignedIn'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '502':
+          $ref: '#/components/responses/UpstreamFailed'
+
+  /test/sample-events:
+    post:
+      tags: [Test]
+      operationId: load_sample_events
+      summary: Write the sample events into one business's database. Test mode only.
+      description: >
+        Only when the Service runs with `SAFI_TEST_MODE=1`; otherwise it is refused with 404 `test-mode-only`.
+        Clears that business's events and writes the sample events for the last eight whole weeks.
+        Returns the table of how many events of each figure were written each week.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/LoadSampleEventsRequest'
+      responses:
+        '200':
+          description: Written. The table is what every figure must show.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SampleCountsTable'
+        '400':
+          $ref: '#/components/responses/Invalid'
+        '401':
+          $ref: '#/components/responses/NotSignedIn'
+        '404':
+          $ref: '#/components/responses/TestModeOnly'
+
+components:
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+      description: The sign-in token. It says who the caller is. The Service passes it on to the Gateway unchanged.
+
+  parameters:
+    IdempotencyKey:
+      name: Idempotency-Key
+      in: header
+      required: true
+      description: A new version 7 UUID made by the caller for each new request. Send the same one again only to repeat the same request safely. It is also passed to the Gateway's register_instance.
+      schema:
+        $ref: '#/components/schemas/Guid'
+    DashboardGuid:
+      name: dashboard_guid
+      in: path
+      required: true
+      description: The GUID returned by create_dashboard. It is the GUID of the registered Instance.
+      schema:
+        $ref: '#/components/schemas/Guid'
+
+  responses:
+    Invalid:
+      description: The request does not match its schema, the Template fails its schema, a layout names no figure, a secret was found, or a figure is not on the dashboard. Nothing was stored.
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/Problem'
+    NotSignedIn:
+      description: The sign-in token is missing or no longer valid.
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/Problem'
+    NotAllowed:
+      description: The caller is signed in but may not do this. Nothing was changed.
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/Problem'
+    NotFound:
+      description: No such dashboard, Template or business, or the caller may not see it.
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/Problem'
+    TestModeOnly:
+      description: The Service is not in test mode.
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/Problem'
+    UpstreamFailed:
+      description: The Gateway, the AI or the events database failed or could not be reached. Nothing was stored.
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/Problem'
+
+  schemas:
+    Guid:
+      description: A standard UUID (RFC 9562), lower case. The service makes them as version 7.
+      type: string
+      pattern: '^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$'
+      examples:
+        - 01a25e3f-64a0-7695-89b0-8299c2a2c8ff
+
+    Timestamp:
+      description: A moment in UTC (RFC 3339).
+      type: string
+      format: date-time
+      examples:
+        - '2026-12-10T14:05:09Z'
+
+    Date:
+      description: A day in UTC, written YYYY-MM-DD.
+      type: string
+      pattern: '^[0-9]{4}-(0[1-9]|1[0-2])-(0[1-9]|[12][0-9]|3[01])$'
+      examples:
+        - '2026-12-07'
+
+    Id:
+      description: A short ID - lower-case words joined by hyphens.
+      type: string
+      pattern: '^[a-z][a-z0-9]*(-[a-z0-9]+)*$'
+      maxLength: 63
+
+    Name:
+      description: A name for people to read. It need not be unique.
+      type: string
+      minLength: 1
+      maxLength: 80
+
+    Period:
+      description: How a figure is grouped. A week runs Monday to Sunday and is labelled by its Monday.
+      enum: [day, week]
+
+    FigureSummary:
+      description: A figure as the Template names it. The event it counts is not shown.
+      type: object
+      additionalProperties: false
+      required: [id, title, by]
+      properties:
+        id:
+          $ref: '#/components/schemas/Id'
+        title:
+          type: string
+          minLength: 1
+          maxLength: 80
+        by:
+          $ref: '#/components/schemas/Period'
+
+    CreateDashboardRequest:
+      type: object
+      additionalProperties: false
+      required: [template_guid]
+      properties:
+        template_guid:
+          description: A Dashboard Template registered with the Gateway. The caller must be able to read it.
+          $ref: '#/components/schemas/Guid'
+        business:
+          description: The business to show. Leave out to use the Template's own `business`. It must be a business the Service is configured for.
+          $ref: '#/components/schemas/Id'
+      examples:
+        - template_guid: 01a25e3f-64a0-7695-89b0-8299c2a2c8ff
+          business: lotus-ai-works
+
+    Dashboard:
+      description: A dashboard. It never changes after it is made, except `last_refreshed_at`.
+      type: object
+      additionalProperties: false
+      required: [guid, name, template_guid, business, location, refresh_seconds, last_refreshed_at, figures, layout]
+      properties:
+        guid:
+          description: GUID of the registered Instance.
+          $ref: '#/components/schemas/Guid'
+        name:
+          $ref: '#/components/schemas/Name'
+        template_guid:
+          $ref: '#/components/schemas/Guid'
+        business:
+          $ref: '#/components/schemas/Id'
+        location:
+          description: Where people open the dashboard.
+          type: string
+          format: uri
+        refresh_seconds:
+          description: How often the figures are worked out again.
+          type: integer
+          minimum: 10
+          maximum: 86400
+        last_refreshed_at:
+          description: When the figures were last worked out, or null if not yet.
+          oneOf:
+            - $ref: '#/components/schemas/Timestamp'
+            - type: 'null'
+        figures:
+          type: array
+          minItems: 1
+          items:
+            $ref: '#/components/schemas/FigureSummary'
+        layout:
+          description: Rows of figure IDs, top to bottom, as in the Template.
+          type: array
+          minItems: 1
+          items:
+            type: array
+            minItems: 1
+            maxItems: 4
+            items:
+              $ref: '#/components/schemas/Id'
+      examples:
+        - guid: 01a25e40-1b2c-7d3e-8f40-5a6b7c8d9e0f
+          name: Lotus AI Works dashboard
+          template_guid: 01a25e3f-64a0-7695-89b0-8299c2a2c8ff
+          business: lotus-ai-works
+          location: http://localhost:8180/d/01a25e40-1b2c-7d3e-8f40-5a6b7c8d9e0f
+          refresh_seconds: 60
+          last_refreshed_at: null
+          figures:
+            - id: visits
+              title: Visits
+              by: week
+            - id: enquiries
+              title: Enquiries
+              by: week
+          layout:
+            - [visits, enquiries]
+
+    FigurePoint:
+      type: object
+      additionalProperties: false
+      required: [period, count]
+      properties:
+        period:
+          description: The day (YYYY-MM-DD) or, for a week, its Monday (YYYY-MM-DD).
+          $ref: '#/components/schemas/Date'
+        count:
+          type: integer
+          minimum: 0
+
+    Figures:
+      description: The counts of one or more figures between two dates, with a point for every day or week, zero where there were no events.
+      type: object
+      additionalProperties: false
+      required: [dashboard_guid, from, to, figures]
+      properties:
+        dashboard_guid:
+          $ref: '#/components/schemas/Guid'
+        from:
+          $ref: '#/components/schemas/Date'
+        to:
+          $ref: '#/components/schemas/Date'
+        figures:
+          type: array
+          items:
+            type: object
+            additionalProperties: false
+            required: [id, title, by, points]
+            properties:
+              id:
+                $ref: '#/components/schemas/Id'
+              title:
+                type: string
+              by:
+                $ref: '#/components/schemas/Period'
+              points:
+                type: array
+                items:
+                  $ref: '#/components/schemas/FigurePoint'
+      examples:
+        - dashboard_guid: 01a25e40-1b2c-7d3e-8f40-5a6b7c8d9e0f
+          from: '2026-12-01'
+          to: '2026-12-15'
+          figures:
+            - id: visits
+              title: Visits
+              by: week
+              points:
+                - period: '2026-11-30'
+                  count: 12
+                - period: '2026-12-07'
+                  count: 15
+
+    RefreshResult:
+      type: object
+      additionalProperties: false
+      required: [dashboard_guid, figures, ms, last_refreshed_at]
+      properties:
+        dashboard_guid:
+          $ref: '#/components/schemas/Guid'
+        figures:
+          description: How many figures were counted.
+          type: integer
+          minimum: 1
+        ms:
+          description: How long the refresh took, in milliseconds.
+          type: integer
+          minimum: 0
+        last_refreshed_at:
+          $ref: '#/components/schemas/Timestamp'
+
+    PageTicket:
+      type: object
+      additionalProperties: false
+      required: [ticket, page_url, expires_at]
+      properties:
+        ticket:
+          description: A short-lived signed ticket. It is good for this dashboard's page only.
+          type: string
+        page_url:
+          description: The page address to open with the ticket, relative to the Service.
+          type: string
+        expires_at:
+          $ref: '#/components/schemas/Timestamp'
+
+    AskMessage:
+      type: object
+      additionalProperties: false
+      required: [role, content]
+      properties:
+        role:
+          enum: [user, assistant]
+        content:
+          type: string
+          minLength: 1
+          maxLength: 20000
+
+    AskRequest:
+      type: object
+      additionalProperties: false
+      required: [dashboard_guid, messages]
+      properties:
+        dashboard_guid:
+          description: The dashboard the question is about, or null for the setup conversation.
+          oneOf:
+            - $ref: '#/components/schemas/Guid'
+            - type: 'null'
+        messages:
+          description: The conversation so far, oldest first. The last one is from the user.
+          type: array
+          minItems: 1
+          items:
+            $ref: '#/components/schemas/AskMessage'
+      examples:
+        - dashboard_guid: 01a25e40-1b2c-7d3e-8f40-5a6b7c8d9e0f
+          messages:
+            - role: user
+              content: How many enquiries did we get in the last two weeks? Show a chart.
+
+    AskEvent:
+      description: One server-sent event of the answer, as JSON in a `data:` line.
+      oneOf:
+        - type: object
+          additionalProperties: false
+          required: [type, text]
+          properties:
+            type:
+              const: text-delta
+            text:
+              type: string
+        - type: object
+          additionalProperties: false
+          required: [type, id, name, arguments]
+          properties:
+            type:
+              const: tool-call
+            id:
+              type: string
+            name:
+              type: string
+            arguments:
+              type: object
+        - type: object
+          additionalProperties: false
+          required: [type, id, ok]
+          properties:
+            type:
+              const: tool-result
+            id:
+              type: string
+            ok:
+              type: boolean
+        - type: object
+          additionalProperties: false
+          required: [type]
+          properties:
+            type:
+              const: done
+        - type: object
+          additionalProperties: false
+          required: [type, message]
+          properties:
+            type:
+              const: error
+            message:
+              type: string
+
+    LoadSampleEventsRequest:
+      type: object
+      additionalProperties: false
+      required: [business]
+      properties:
+        business:
+          $ref: '#/components/schemas/Id'
+      examples:
+        - business: lotus-ai-works
+
+    SampleCountsTable:
+      description: How many events of each figure were written each week. The week is labelled by its Monday. Counts are the numbers every figure must show.
+      type: object
+      additionalProperties: false
+      required: [business, weeks, figures]
+      properties:
+        business:
+          $ref: '#/components/schemas/Id'
+        weeks:
+          description: The eight whole weeks, oldest first, each labelled by its Monday.
+          type: array
+          minItems: 8
+          maxItems: 8
+          items:
+            $ref: '#/components/schemas/Date'
+        figures:
+          type: array
+          items:
+            type: object
+            additionalProperties: false
+            required: [id, counts]
+            properties:
+              id:
+                $ref: '#/components/schemas/Id'
+              counts:
+                description: One count per week, in the order of `weeks`.
+                type: array
+                minItems: 8
+                maxItems: 8
+                items:
+                  type: integer
+                  minimum: 0
+      examples:
+        - business: lotus-ai-works
+          weeks: ['2026-10-12', '2026-10-19', '2026-10-26', '2026-11-02', '2026-11-09', '2026-11-16', '2026-11-23', '2026-11-30']
+          figures:
+            - id: visits
+              counts: [4, 5, 6, 7, 8, 9, 10, 11]
+
+    Problem:
+      description: The one shape every refusal takes (RFC 9457).
+      type: object
+      required: [type, title, status]
+      properties:
+        type:
+          description: A short code for the kind of problem.
+          enum:
+            - invalid-request
+            - template-fails-schema
+            - hash-mismatch
+            - secret-found
+            - not-signed-in
+            - not-allowed
+            - not-found
+            - internal
+            - layout-names-nothing
+            - not-on-dashboard
+            - test-mode-only
+            - upstream-failed
+        title:
+          description: One plain sentence saying what was wrong.
+          type: string
+        status:
+          type: integer
+        errors:
+          description: Each place the request or the Template failed, where that applies.
+          type: array
+          items:
+            type: object
+            additionalProperties: false
+            required: [path, message]
+            properties:
+              path:
+                description: Where the fault is, for example /template/layout/1/0.
+                type: string
+              message:
+                type: string
+      examples:
+        - type: layout-names-nothing
+          title: The layout names a figure that is not in the Template.
+          status: 400
+          errors:
+            - path: /layout/1/0
+              message: No figure has the ID "proposls".

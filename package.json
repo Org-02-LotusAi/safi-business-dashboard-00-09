@@ -1,0 +1,23 @@
+{
+  "name": "safi-business-dashboard",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Safi Business Dashboard (SOW 00-09). Copyright 2026 Lotus AI Works LLC. Proprietary and confidential.",
+  "license": "UNLICENSED",
+  "type": "module",
+  "engines": {
+    "node": ">=22 <23"
+  },
+  "workspaces": [
+    "packages/*"
+  ],
+  "scripts": {
+    "validate:spec": "node scripts/validate-spec.mjs"
+  },
+  "devDependencies": {
+    "@apidevtools/swagger-parser": "13.1.0",
+    "ajv": "8.20.0",
+    "ajv-formats": "3.0.1",
+    "typescript": "7.0.2"
+  }
+}
