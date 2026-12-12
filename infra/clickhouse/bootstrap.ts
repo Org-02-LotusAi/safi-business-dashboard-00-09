@@ -102,13 +102,13 @@ for (const [id, b] of Object.entries(config.businesses)) {
   console.log(`service events: database ${db}, writer ${u} ready`);
 }
 
-// Sample writer: INSERT on the business databases (test mode only).
+// Sample writer: INSERT and TRUNCATE on the business databases (test mode only; TRUNCATE lets the sample script re-run).
 {
   const w = config.sample_writer;
   const u = ident(w.user);
   await ensureUser(w.user, w.password_env);
   await run(`REVOKE ALL ON *.* FROM ${u}`);
-  for (const b of Object.values(config.businesses)) await run(`GRANT INSERT ON ${ident(b.database)}.events TO ${u}`);
+  for (const b of Object.values(config.businesses)) await run(`GRANT INSERT, TRUNCATE ON ${ident(b.database)}.events TO ${u}`);
   console.log(`sample writer ${u} ready`);
 }
 
