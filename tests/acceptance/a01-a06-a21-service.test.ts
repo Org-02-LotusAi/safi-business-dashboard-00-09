@@ -39,7 +39,7 @@ function weekWindow(now = new Date()): string {
 const WINDOW = weekWindow();
 
 const gateway = new HttpGatewayClient(GATEWAY);
-const store = new SupabaseDashboardStore(SUPABASE_URL, ANON);
+const store = new SupabaseDashboardStore(SUPABASE_URL, ANON, env('SUPABASE_SERVICE_ROLE_KEY'));
 const authenticate = supabaseAuthenticator(SUPABASE_URL, ANON);
 const service = createClient(SUPABASE_URL, env('SUPABASE_SERVICE_ROLE_KEY'), { auth: { persistSession: false, autoRefreshToken: false } });
 const eventsReader = createClickHouse({
@@ -206,10 +206,10 @@ describe('A03 (stored row wins): a repeat answers from the stored row, not the n
         const real = store.forCaller(token);
         return {
           ...real,
-          insertOrGet: async (row) => {
+          insertOrGet: async (row, ownerId) => {
             inserts += 1;
             if (inserts === 1) throw new StoreError('saving a dashboard failed', 'injected');
-            return real.insertOrGet(row);
+            return real.insertOrGet(row, ownerId);
           },
         };
       },
@@ -302,6 +302,20 @@ describe('A05: only the owner reads a dashboard', () => {
     expectProblem(await call(app, 'GET', `/v1/dashboards/${uuidv7()}`, tester.token), 404, 'not-found');
     expect((await call(app, 'GET', `/v1/dashboards/${first.guid}`, tester.token)).status).toBe(200);
   });
+
+  it('a signed-in user cannot insert a dashboard row directly with the public anon key (only create_dashboard can)', async () => {
+    const c = createClient(SUPABASE_URL, ANON, { auth: { persistSession: false, autoRefreshToken: false }, global: { headers: { Authorization: `Bearer ${tester.token}` } } });
+    const guid = uuidv7();
+    const forged = { instance_guid: guid, owner_id: tester.id, template_guid: lotusRecord.guid, business: 'lotus-ai-works', slug: guid, name: 'forged', location: `${PUBLIC_URL}/d/${guid}`, refresh_seconds: 60, template: lotusRecord.template, template_sha256: 'x'.repeat(64) };
+    const direct = await c.from('dashboards').insert(forged);
+    expect(direct.error).not.toBeNull();
+    expect(direct.status).toBeGreaterThanOrEqual(400);
+    const anon = createClient(SUPABASE_URL, ANON, { auth: { persistSession: false, autoRefreshToken: false } });
+    expect((await anon.from('dashboards').insert(forged)).error).not.toBeNull();
+    const { data, error } = await service.from('dashboards').select('instance_guid').eq('instance_guid', guid);
+    expect(error).toBeNull();
+    expect(data).toHaveLength(0);
+  });
 });
 
 describe('A06: a Template that holds a ClickHouse password is refused', () => {
@@ -348,6 +362,34 @@ describe('A06: a Template that holds a ClickHouse password is refused', () => {
     expect(rows[0]!.outcome).toBe('refused');
     expect(JSON.parse(rows[0]!.data)).toEqual({ figures: 6, reason: 'secret-found' });
     await a.close();
+  });
+
+  it('create_dashboard also refuses the password under a normal key and inside a title, without repeating it', async () => {
+    const variants: [string, (t: Record<string, any>) => void][] = [
+      ['a normal key', (t) => { t.figures[0].where = { to_stage: password }; }],
+      ['a title', (t) => { t.figures[0].title = `Won (${password})`; }],
+    ];
+    for (const [what, mutate] of variants) {
+      const t = structuredClone(lotusTemplate);
+      mutate(t);
+      const record: TemplateRecord = { ...lotusRecord, guid: uuidv7(), template: t };
+      let registered = 0;
+      const stub: GatewayClient = {
+        getTemplate: async () => record,
+        registerTemplate: (tk, k, b) => gateway.registerTemplate(tk, k, b),
+        registerInstance: async (tk, k, b) => {
+          registered += 1;
+          return gateway.registerInstance(tk, k, b);
+        },
+        getInstance: (tk, g) => gateway.getInstance(tk, g),
+      };
+      const { app: a } = buildApp({ authenticate, gateway: stub, store, publicUrl: PUBLIC_URL, logger: false });
+      const r = await call(a, 'POST', '/v1/dashboards', tester.token, { template_guid: record.guid }, uuidv7());
+      expectProblem(r, 400, 'secret-found');
+      expect(r.text.includes(password), `the answer for ${what} repeats the password`).toBe(false);
+      expect(registered).toBe(0);
+      await a.close();
+    }
   });
 });
 

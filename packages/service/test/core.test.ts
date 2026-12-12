@@ -5,12 +5,12 @@ import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { canonicalJson } from '../src/canonical.ts';
-import { parseConfig, repoRoot } from '../src/config.ts';
+import { getConfig, parseConfig, repoRoot, resetConfig } from '../src/config.ts';
 import { DateRangeError, mondayMs, parseDay, periodLabels, zeroFill } from '../src/counting.ts';
 import { completeEvent, InvalidEventError, toRow } from '../src/events.ts';
 import { isGuid, uuidv7 } from '../src/ids.ts';
 import { buildSample, sampleCount, sampleWeeks } from '../src/sample.ts';
-import { findSecrets } from '../src/secrets.ts';
+import { findSecrets, heldPasswords } from '../src/secrets.ts';
 import { checkTemplate } from '../src/template.ts';
 
 const lotus = JSON.parse(readFileSync(resolve(repoRoot, 'spec', 'lotus-dashboard.dashboard-template.json'), 'utf8')) as Record<string, any>;
@@ -78,6 +78,30 @@ describe('secret check', () => {
   it('does not flag an empty secret-named key', () => {
     expect(findSecrets({ token: '' })).toEqual([]);
   });
+  it('finds a held password under any key, inside any string, and as a key; ignores empty held values', () => {
+    const held = ['fake-held-pw-0123456789'];
+    expect(findSecrets({ where: { to_stage: 'fake-held-pw-0123456789' } }, '', held)).toEqual(['/where/to_stage']);
+    expect(findSecrets({ title: 'Won (fake-held-pw-0123456789) deals' }, '', held)).toEqual(['/title']);
+    expect(findSecrets({ list: ['ok', 'x fake-held-pw-0123456789'] }, '', held)).toEqual(['/list/1']);
+    expect(findSecrets({ 'fake-held-pw-0123456789': 1 }, '', held)).toEqual(['/fake-held-pw-0123456789']);
+    expect(findSecrets({ title: 'plain' }, '', held)).toEqual([]);
+    expect(findSecrets({ title: 'plain' }, '', [''])).toEqual([]);
+  });
+  it('heldPasswords reads the configured password variables, skips empty ones, and never invents values', () => {
+    const saved = { ...process.env };
+    try {
+      process.env.CLICKHOUSE_URL = 'http://localhost:1';
+      const cfg = (resetConfig(), (() => { for (const k of ['CLICKHOUSE_PASSWORD_DASH_LOTUS_AI_WORKS', 'CLICKHOUSE_PASSWORD_DASH_HARBOUR_KETTLES', 'CLICKHOUSE_PASSWORD_SAFI_DASHBOARD_WRITER']) process.env[k] ||= `fake-${k}`; process.env.CLICKHOUSE_PASSWORD_SAMPLE_WRITER = ''; return getConfig(); })());
+      const held = heldPasswords();
+      expect(held).toContain(process.env[cfg.serviceEvents.writePasswordEnv]);
+      expect(held).not.toContain('');
+      expect(held).not.toContain(undefined);
+    } finally {
+      for (const k of Object.keys(process.env)) if (!(k in saved)) delete process.env[k];
+      Object.assign(process.env, saved);
+      resetConfig();
+    }
+  });
 });
 
 describe('Template check', () => {
@@ -123,6 +147,19 @@ describe('Template check', () => {
     const r = checkTemplate(t);
     expect(!r.ok && r.problem.type).toBe('secret-found');
     expect(JSON.stringify(r)).not.toContain('abcdefghijklmnop');
+  });
+  it('refuses a Template holding a held password under a normal key or in a title, and never echoes it', () => {
+    const held = ['fake-held-pw-0123456789'];
+    const a = clone();
+    a.figures[3].where = { to_stage: held[0] };
+    const b = clone();
+    b.figures[0].title = `Visits ${held[0]}`;
+    for (const t of [a, b]) {
+      const r = checkTemplate(t, held);
+      expect(!r.ok && r.problem.type).toBe('secret-found');
+      expect(JSON.stringify(r)).not.toContain(held[0]);
+    }
+    expect(checkTemplate(clone(), held).ok).toBe(true);
   });
   it('accepts a where value that looks like SQL (it is only ever a parameter)', () => {
     const t = clone();

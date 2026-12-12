@@ -113,7 +113,7 @@ beforeAll(async () => {
   app = buildApp({
     authenticate: supabaseAuthenticator(SUPABASE_URL, ANON),
     gateway,
-    store: new SupabaseDashboardStore(SUPABASE_URL, ANON),
+    store: new SupabaseDashboardStore(SUPABASE_URL, ANON, env('SUPABASE_SERVICE_ROLE_KEY')),
     publicUrl: PUBLIC_URL,
     testMode: () => true,
     logger: false,

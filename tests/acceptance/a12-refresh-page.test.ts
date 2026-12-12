@@ -93,7 +93,7 @@ beforeAll(async () => {
   app = buildApp({
     authenticate: supabaseAuthenticator(SUPABASE_URL, ANON),
     gateway,
-    store: new SupabaseDashboardStore(SUPABASE_URL, ANON),
+    store: new SupabaseDashboardStore(SUPABASE_URL, ANON, env('SUPABASE_SERVICE_ROLE_KEY')),
     publicUrl: 'http://127.0.0.1:8180',
     pages,
     pageTicketSecret: env('PAGE_TICKET_SECRET'),

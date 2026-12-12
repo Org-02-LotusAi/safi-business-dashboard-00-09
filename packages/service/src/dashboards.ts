@@ -173,7 +173,7 @@ export function registerDashboardRoutes(app: FastifyInstance, ctx: AppContext): 
         refresh_seconds: template.refresh_seconds,
         template,
         template_sha256: sha256Hex(canonicalJson(template)),
-      });
+      }, userId);
     } catch (e) {
       logFailure(e);
       throw upstreamFailed('The dashboard could not be saved.');

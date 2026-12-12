@@ -1,3 +1,4 @@
+// Copyright 2026 Lotus AI Works LLC. Proprietary and confidential.
 {
   "extends": "../../tsconfig.base.json",
   "compilerOptions": { "noEmit": true, "allowImportingTsExtensions": true, "types": ["node"] },

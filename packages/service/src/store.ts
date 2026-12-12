@@ -1,8 +1,9 @@
 // Copyright 2026 Lotus AI Works LLC. Proprietary and confidential.
-// The dashboard list in Supabase (docs/plan.md D5). Dashboard rows are always read and written through a client that carries the
-// caller's own access token, so row-level security decides who sees what (owner only). The service-role client
-// (ServiceRoleStore, SUPABASE_SERVICE_ROLE_KEY, server side only) is used by the refresh timer alone: it reads every dashboard row
-// and writes dashboard_refresh.
+// The dashboard list in Supabase (docs/plan.md D5). Dashboard rows are read through a client that carries the caller's own access
+// token, so row-level security decides who sees what (owner only). Nobody can insert a row with their own token (no insert policy,
+// no insert grant): create_dashboard inserts it server side with the service-role client, after its own checks, with owner_id set
+// from the verified caller. The service-role key (SUPABASE_SERVICE_ROLE_KEY, server side only) is also used by the refresh timer:
+// it reads every dashboard row and writes dashboard_refresh.
 import { createClient, type SupabaseClient } from '@supabase/supabase-js';
 import type { DashboardTemplate } from './types.ts';
 
@@ -26,18 +27,20 @@ export type NewDashboardRow = Omit<DashboardRow, 'owner_id' | 'created_at'>;
 
 const COLUMNS = 'instance_guid, owner_id, template_guid, business, slug, name, location, refresh_seconds, template, template_sha256, created_at';
 
-/** Supabase failed in a way that is not "no such row". */
+/** Supabase failed in a way that is not "no such row". `code` is the Supabase/Postgres error code when there is one (never a secret). */
 export class StoreError extends Error {
+  readonly code: string | undefined;
   constructor(what: string, code?: string) {
     super(`store: ${what}${code ? ` (${code})` : ''}`);
     this.name = 'StoreError';
+    this.code = code;
   }
 }
 
 /** Dashboards as one signed-in caller may see them. */
 export interface CallerDashboards {
-  /** Insert the row (owner_id is set by Postgres from the token). Returns the row and whether it is new (false: it already existed). */
-  insertOrGet(row: NewDashboardRow): Promise<{ row: DashboardRow; created: boolean }>;
+  /** Insert the row for `ownerId` (the verified caller's user id; done server side, the caller's token cannot insert). Returns the row and whether it is new (false: it already existed). */
+  insertOrGet(row: NewDashboardRow, ownerId: string): Promise<{ row: DashboardRow; created: boolean }>;
   /** The caller's own dashboard, or null (a row the caller does not own is invisible, so null as well). */
   get(instanceGuid: string): Promise<DashboardRow | null>;
   /** When the dashboard's figures were last worked out, or null if never. */
@@ -51,12 +54,15 @@ export interface DashboardStore {
 export class SupabaseDashboardStore implements DashboardStore {
   readonly #url: string;
   readonly #anonKey: string;
-  constructor(url: string, anonKey: string) {
+  readonly #admin: SupabaseClient;
+  constructor(url: string, anonKey: string, serviceRoleKey: string) {
     this.#url = url;
     this.#anonKey = anonKey;
+    this.#admin = createClient(url, serviceRoleKey, { auth: { persistSession: false, autoRefreshToken: false, detectSessionInUrl: false } });
   }
 
   forCaller(token: string): CallerDashboards {
+    const admin = this.#admin;
     const sb: SupabaseClient = createClient(this.#url, this.#anonKey, {
       auth: { persistSession: false, autoRefreshToken: false, detectSessionInUrl: false },
       global: { headers: { Authorization: `Bearer ${token}` } },
@@ -68,8 +74,8 @@ export class SupabaseDashboardStore implements DashboardStore {
     };
     return {
       get,
-      async insertOrGet(row) {
-        const { data, error } = await sb.from('dashboards').insert(row).select(COLUMNS).single();
+      async insertOrGet(row, ownerId) {
+        const { data, error } = await admin.from('dashboards').insert({ ...row, owner_id: ownerId }).select(COLUMNS).single();
         if (!error) return { row: data as DashboardRow, created: true };
         if (error.code === '23505') {
           // Already there (a repeat, or a concurrent identical request): the caller's existing row is the answer.

@@ -1,8 +1,10 @@
 # Safi Business Dashboard: how to use it
 
+Copyright 2026 Lotus AI Works LLC. Proprietary and confidential.
+
 The Service shows how many of certain things happened in a business, by week or by day, and answers questions about those numbers in words and charts. It works in your web browser. You never need to write anything but plain sentences.
 
-**1. Sign in.** Open the Service address (for the test setup, `http://127.0.0.1:8180`) and type the email and password you were given. The first screen has two parts: *My dashboards* on the left and a chat on the right.
+**1. Sign in.** Open the Service address (for the test setup, `http://localhost:8180`) and type the email and password you were given. The first screen has two parts: *My dashboards* on the left and a chat on the right.
 
 **2. Give it a Template.** A Template is a small `.json` file that says which numbers to count and where to put them on the page (the supplied one for Lotus AI Works is `lotus-dashboard.dashboard-template.json`). In the chat on the first screen press *Attach .json*, pick the file, then write something like: *"Please register this Template and create the dashboard for Lotus AI Works."* The assistant registers the Template, makes the dashboard and replies with its address. If you want it for another business, say which one ("for harbour-kettles"). A dashboard is always tied to the Template it was made from; if you change a Template, give the changed file and you get a new dashboard.
 

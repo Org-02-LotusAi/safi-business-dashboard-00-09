@@ -92,6 +92,8 @@ paths:
           $ref: '#/components/responses/NotAllowed'
         '404':
           $ref: '#/components/responses/NotFound'
+        '500':
+          $ref: '#/components/responses/Internal'
         '502':
           $ref: '#/components/responses/UpstreamFailed'
 
@@ -116,6 +118,8 @@ paths:
           $ref: '#/components/responses/NotSignedIn'
         '404':
           $ref: '#/components/responses/NotFound'
+        '502':
+          $ref: '#/components/responses/UpstreamFailed'
 
   /dashboards/{dashboard_guid}/figures:
     get:
@@ -165,6 +169,8 @@ paths:
           $ref: '#/components/responses/NotSignedIn'
         '404':
           $ref: '#/components/responses/NotFound'
+        '500':
+          $ref: '#/components/responses/Internal'
         '502':
           $ref: '#/components/responses/UpstreamFailed'
 
@@ -189,7 +195,19 @@ paths:
         '401':
           $ref: '#/components/responses/NotSignedIn'
         '404':
-          $ref: '#/components/responses/NotFound'
+          description: >
+            No such dashboard (`not-found`, also for someone else's dashboard), or the Service is not in test mode (`test-mode-only`).
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '500':
+          description: >
+            The Service failed (`internal`), or the refresh took longer than `refresh_seconds`. Nothing was left half-done.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
         '502':
           $ref: '#/components/responses/UpstreamFailed'
 
@@ -214,6 +232,8 @@ paths:
           $ref: '#/components/responses/NotSignedIn'
         '404':
           $ref: '#/components/responses/NotFound'
+        '502':
+          $ref: '#/components/responses/UpstreamFailed'
 
   /ask:
     post:
@@ -330,6 +350,12 @@ components:
             $ref: '#/components/schemas/Problem'
     TestModeOnly:
       description: The Service is not in test mode.
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/Problem'
+    Internal:
+      description: The Service failed in a way that is its own fault. Nothing was stored.
       content:
         application/problem+json:
           schema:

@@ -6,13 +6,13 @@ Copyright 2026 Lotus AI Works LLC. Proprietary and confidential. No secret value
 
 | Item | Where |
 |---|---|
-| The running Service | `http://127.0.0.1:8180` (the web app is served at `/`, the API under `/v1`). Started by `npm run service`, or by the test runner and the proof runner for the time they run. |
-| The Gateway stand-in (ours) | `http://127.0.0.1:8190`, started by `npm run gateway:standin`. See "Unfinished or known to be wrong". |
-| The Lotus AI Works test dashboard | `http://127.0.0.1:8180/d/01a26ac6-8e63-7000-b3f1-8d4cfc983d8f` (dashboard GUID `01a26ac6-90e3-7000-889f-1c02c2ea00c4`), made by the conversation in step 2 of the recorded proof run `evidence/proof-2026-12-12T15-00-12-798Z`, and listed under *My dashboards* for the tester. A new `npm run proof` resets the data and makes a new one with a new address (printed in its `proof-steps.md`, step 2). Its figures page is served at `http://127.0.0.1:8180/pages/<id>/` only to the signed-in owner. |
+| The running Service | `http://localhost:8180` (the web app is served at `/`, the API under `/v1`). Started by `npm run service`, or by the test runner and the proof runner for the time they run. |
+| The Gateway stand-in (ours) | `http://localhost:8190`, started by `npm run gateway:standin`. See "Unfinished or known to be wrong". |
+| The Lotus AI Works test dashboard | `http://localhost:8180/d/01a26ac6-8e63-7000-b3f1-8d4cfc983d8f` (dashboard GUID `01a26ac6-90e3-7000-889f-1c02c2ea00c4`), made by the conversation in step 2 of the recorded proof run `evidence/proof-2026-12-12T15-00-12-798Z`, and listed under *My dashboards* for the tester. A new `npm run proof` resets the data and makes a new one with a new address (printed in its `proof-steps.md`, step 2). Its figures page is served at `http://localhost:8180/pages/<id>/` only to the signed-in owner. |
 | Deployment | **Local only in this delivery.** Everything runs on one machine (Docker for ClickHouse and LiteLLM, the Supabase CLI stack, Node for the Service). It is not deployed in our own cloud. |
-| The repository | The frozen version is the Git tag `handover-00-09` (on the commit that holds this file and the evidence below). It has the lockfiles, the sample script (`scripts/sample-events.ts`) and no secrets (A23 scans every tracked file and the Git history). |
+| The repository | The frozen version is the Git tag `handover-00-09`; it is on the commit that holds this file and the two evidence folders named below. It has the lockfiles, the sample script (`scripts/sample-events.ts`) and no secrets (A23 scans every tracked file and the Git history). |
 | Saved output of every test, run live | `evidence/<timestamp>/` of the last `npm run test:all`: one output file per suite, `summary.md` (table A01 to A23, PASS or FAIL, which test proves each) and screenshots. Latest full run: `evidence/2026-12-12T12-41-38-096Z` (A01 to A23 all PASS). |
-| The recording of the proof | `evidence/proof-<timestamp>/proof-video.webm` of the last `npm run proof`, with `proof-steps.md` (each step: what was done, what was seen, PASS or FAIL), `step1-sample-table.txt` (the printed table), `step8-refusal.txt` (the ClickHouse refusal) and screenshots. The recorded run is `evidence/proof-2026-12-12T15-00-12-798Z` (steps 1 to 9 all PASS; step 4 drawn 37 s after the event). |
+| The recording of the proof | `evidence/proof-<timestamp>/proof-video.webm` of the last `npm run proof`, with `proof-steps.md` (each step: what was done, what was seen, PASS or FAIL), `step1-sample-table.txt` (the printed table), `step8-refusal.txt` (the ClickHouse refusal) and screenshots. The recorded run is `evidence/proof-2026-12-12T15-00-12-798Z` (steps 1 to 9 all PASS; step 4 drawn 33 s after the event). |
 | One-page guide | `GUIDE.md` |
 | AI work log | `AI_LOG.md` |
 | Open source list | `README.md`, preamble |
@@ -21,9 +21,9 @@ The two evidence folders named above (the full live test run and the recorded pr
 
 ## Sign-in for our tester
 
-- Address: `http://127.0.0.1:8180`
+- Address: `http://localhost:8180` (use `localhost`, not `127.0.0.1`: the AI hands out dashboard addresses built from `SERVICE_PUBLIC_URL`, and the page cookie belongs to one host, so one address keeps one site and one sign-in)
 - Email: `tester@lotus.test`
-- Password: in `.env` as `TESTER_PASSWORD`. The file is not in Git. `npm run setup-env` writes it and `npm run seed-users` creates the sign-in in Supabase.
+- Password: delivered to the buyer separately (out of band), together with the address. It is not in this file or in Git. For whoever runs the stack, it is `TESTER_PASSWORD` in the untracked `.env`: `npm run setup-env` writes it and `npm run seed-users` creates the sign-in in Supabase.
 - A second sign-in (`SECOND_EMAIL` and `SECOND_PASSWORD` in `.env`) exists to show that one person cannot see another person's dashboards.
 
 ## How to run it
@@ -43,8 +43,13 @@ Every test of the SOW, A01 to A23, passes live (A08 and A09 do not exist in the 
 
 What the SOW's final set-up will change:
 - **The Gateway is our own stand-in.** `packages/gateway-standin` implements `spec/instantiation.openapi.yaml` for development and testing only: one JSON file store (`var/gateway/store.json`), Supabase tokens for sign-in, GUIDs and receipts as the spec says. The colleague's real Gateway plugs in through `GATEWAY_BASE_URL`; the Service depends on nothing of the stand-in beyond that spec. The Service has not been run against the real Gateway.
-- **Local-only deployment.** It is not deployed in our own cloud. The addresses above work on the machine that runs it.
+- **Local-only deployment.** It is not deployed in our own cloud. The addresses above work on the machine that runs it. The Service can be exposed to other machines by setting `SERVICE_HOST` (and `SERVICE_PUBLIC_URL` to the address people will use), but it was only ever run on this one machine.
+- **The real Gateway must accept the same Supabase access tokens the Service forwards.** The Service signs people in against its own Supabase and passes each person's token on to the Gateway. `GATEWAY_BASE_URL` is the part before `/v1` (for the stand-in, `http://localhost:8190`).
 - **Viewers need internet.** Each dashboard page's browser downloads DuckDB's parquet extension from `extensions.duckdb.org`; with no internet the figures do not show.
+
+Limits of the design:
+- **Any signed-in person can create a dashboard for any configured business.** The SOW defines no link between a person and a business. Tenancy is per dashboard owner: you see only your own dashboards, whichever business they are for.
+- **Practical minimum `refresh_seconds` is about 20 to 25 s.** The Service aims for data no staler than `refresh_seconds` minus 10 s, and a refresh cycle that runs Evidence's source step takes about 7 s. Only 60 and 120 were tested.
 
 What the tester will notice:
 - **The first page build takes about 5 minutes** per dashboard (Evidence builds once, one build at a time). Until then the dashboard shows "This dashboard is being prepared" and reloads itself. A second dashboard opened straight after waits in the queue behind the first.
@@ -64,6 +69,10 @@ Smaller known faults (none makes a test fail):
 - Killing the test runner by hand leaves the Evidence build processes running (the proof runner stops its processes as a tree).
 - A16's browser wording check is loose (any plain refusal that names revenue passes), and the A15 test adds a few events each run.
 - `refresh_dashboard` over HTTP and `load_sample_events` exist only in test mode, as the contract says.
+- The snapshot migration (`20261212010000_dashboards_template_snapshot.sql`) needs an empty `dashboards` table: applied to an existing Supabase that already has dashboards it fails (local: `supabase db reset`). Dashboard rows can only be inserted by the Service (migration `20261212020000_dashboards_server_insert.sql`).
+- The dashboard view in the web app polls `get_dashboard` and ignores failures; it simply shows the last good answer.
+- No real Evidence build was tested with a hostile Template title.
+- A `get_figures` week that starts mid-week (a `from` that is not a Monday) is labelled by its Monday and counts only the days inside the range, so it is partial.
 
 ## Secret check
 

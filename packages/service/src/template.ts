@@ -9,9 +9,10 @@ const validateSchema = compileSpecSchema('dashboard-template.schema.json');
 
 export type TemplateCheck = { ok: true; template: DashboardTemplate } | { ok: false; problem: TemplateProblem };
 
-export function checkTemplate(t: unknown): TemplateCheck {
+/** `held`: the passwords the Service holds (heldPasswords()); a Template that has one anywhere in it is refused as secret-found. */
+export function checkTemplate(t: unknown, held: readonly string[] = []): TemplateCheck {
   // Secrets first: a Template that carries one is refused for that reason whatever else is wrong with it.
-  const secrets = findSecrets(t);
+  const secrets = findSecrets(t, '', held);
   if (secrets.length > 0) {
     return {
       ok: false,

@@ -1,9 +1,11 @@
 // Copyright 2026 Lotus AI Works LLC. Proprietary and confidential.
-// Reads a Dashboard Template through the Gateway (get_template) with the caller's token, checks it again with checkTemplate,
+// Reads a Dashboard Template through the Gateway (get_template) with the caller's token, checks it again with checkTemplate
+// (which also refuses a Template holding one of the ClickHouse passwords the Service holds).
 // No cache: every create_dashboard reads the Template with the caller's own token, so the Gateway always decides who may see it.
 // The checked Template is then stored as a snapshot in the dashboard row (store.ts).
 import { GatewayError, type GatewayClient } from './gateway.ts';
 import { HttpProblem, type ProblemType } from './problem.ts';
+import { heldPasswords } from './secrets.ts';
 import { checkTemplate } from './template.ts';
 import type { DashboardTemplate, TemplateProblem } from './types.ts';
 
@@ -47,7 +49,7 @@ export function gatewayProblem(e: unknown): HttpProblem {
 /** The checked Template, read with the caller's token. Throws GatewayError (Gateway refused or unreachable) or TemplateRefused (fails our checks). */
 export async function readTemplate(gateway: GatewayClient, token: string, guid: string): Promise<DashboardTemplate> {
   const record = await gateway.getTemplate(token, guid);
-  const checked = checkTemplate(record.template);
+  const checked = checkTemplate(record.template, heldPasswords());
   if (!checked.ok) {
     const t = record.template as { figures?: unknown } | null;
     throw new TemplateRefused(checked.problem, Array.isArray(t?.figures) ? t.figures.length : 0);
