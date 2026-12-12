@@ -279,18 +279,19 @@ export function registerAskRoutes(app: FastifyInstance, ctx: AppContext): void {
     const stripper = new MarkerStripper();
     const fetched = new Set<string>();
     try {
-      for (let step = 1; ; step++) {
-        const out = await chatStep(
-          messages,
-          tools,
-          step >= MAX_STEPS ? 'none' : 'auto',
-          (t) => {
-            const clean = dashboard ? stripper.push(t) : t;
-            if (clean !== '') send({ type: 'text-delta', text: clean });
-          },
-          abort.signal,
-        );
-        if (out.toolCalls.length === 0) break;
+      const emit = (t: string): void => {
+        if (t !== '') send({ type: 'text-delta', text: t });
+      };
+      let finished = false;
+      for (let step = 1; step <= MAX_STEPS && !finished; step++) {
+        const out = await chatStep(messages, tools, step >= MAX_STEPS ? 'none' : 'auto', (t) => emit(dashboard ? stripper.push(t) : t), abort.signal);
+        if (dashboard) emit(stripper.flush());
+        if (out.toolCalls.length === 0) {
+          finished = true;
+          break;
+        }
+        // The last step has tools off: if the model still asks for one, nothing is run and the answer is not finished.
+        if (step >= MAX_STEPS) break;
         messages.push({
           role: 'assistant',
           content: out.text === '' ? null : out.text,
@@ -311,8 +312,11 @@ export function registerAskRoutes(app: FastifyInstance, ctx: AppContext): void {
           messages.push({ role: 'tool', tool_call_id: call.id, content: JSON.stringify(outcome.result) });
         }
       }
-      const rest = dashboard ? stripper.flush() : '';
-      if (rest !== '') send({ type: 'text-delta', text: rest });
+      if (!finished) {
+        app.log.error('ask did not finish: the model kept asking for tools after the last step');
+        send({ type: 'error', message: 'The AI did not finish its answer.' });
+        return;
+      }
 
       if (dashboard) {
         // question.refused when the AI said the dashboard does not hold it; otherwise question.answered with how many figures it used.

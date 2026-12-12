@@ -58,3 +58,10 @@ Added `packages/chat-ui-lib` (OpenUI library: Card, CardHeader, BarChart, LineCh
 Decisions: tools call the Service's own routes with the caller's token (app.inject) so they share every check; the AI marks "not on this dashboard" with `[not-on-dashboard]`, stripped from the stream and turned into `question.refused`; `question.answered` carries `figures_used` as a count of distinct figures fetched (event data holds scalars only);
 the chart fence is `openui-lang` (own format, because lang-core inline mode tells the AI to draw nothing when asked a question); no `temperature` is sent (the model refuses temperature 0); setup-conversation Idempotency-Keys are kept per process by (person, first message, Template, business).
 Tests: 6 unit tests plus live A02 (API level), A15, A16 and pre-stream refusals (4 live tests, 1 model call each).
+
+## 2026-12-12 - Task 6 fix round 1 - Sonnet worker
+
+Review fixes in ask_dashboard: the tool loop is strictly bounded (after the last step, tool_choice none, a model that still returns tool calls gets none run; the stream ends with an `error` event "The AI did not finish its answer." and no question event is written);
+`[not-on-dashboard]` is honoured only at the very start of the whole answer (leading whitespace allowed, any chunk split), anywhere else it is ordinary text left as-is; the held-back start is flushed at the end of every model step.
+A15 now writes known current-week events first (Visits 5, Enquiries 3 via the sample writer) and checks the chart's this-week and last-week values for those two figures against get_figures (non-zero).
+Tests: packages/service 47 passed; live a02-a15-a16-ask 4 passed (one model run).

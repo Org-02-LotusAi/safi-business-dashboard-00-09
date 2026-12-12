@@ -13,6 +13,9 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { splitAnswer } from '../../packages/chat-ui-lib/src/answer.ts';
 import { buildApp } from '../../packages/service/src/app.ts';
 import { supabaseAuthenticator } from '../../packages/service/src/auth.ts';
+import { sampleWriterClient } from '../../packages/service/src/clickhouse.ts';
+import { businessConfig } from '../../packages/service/src/config.ts';
+import { completeEvent, toRow } from '../../packages/service/src/events.ts';
 import { HttpGatewayClient } from '../../packages/service/src/gateway.ts';
 import { uuidv7 } from '../../packages/service/src/ids.ts';
 import { SupabaseDashboardStore } from '../../packages/service/src/store.ts';
@@ -150,9 +153,27 @@ describe('ask_dashboard: refusals before the stream (no model call)', () => {
   });
 });
 
+/** Writes `n` current-week ok events for one figure of the Lotus Template, as the sample writer (test mode only). */
+async function writeThisWeek(figureId: string, n: number): Promise<void> {
+  const f = lotusTemplate.figures.find((x: any) => x.id === figureId);
+  const data = f.event.startsWith('lead.') ? { lead_guid: uuidv7(), ...f.where } : { page_id: 'home', ...f.where };
+  const events = Array.from({ length: n }, () =>
+    completeEvent({ service: f.service, name: f.event, outcome: 'ok', template_guid: null, instance_guid: null, actor_guid: null, trace_id: null, data: { ...data } }),
+  );
+  const c = sampleWriterClient(businessConfig('lotus-ai-works').database);
+  try {
+    await c.insert({ table: 'events', values: events.map(toRow), format: 'JSONEachRow' });
+  } finally {
+    await c.close();
+  }
+}
+
 describe('A15: a question gets a chart whose numbers equal get_figures', () => {
-  it('both weeks are in the OpenUI block and every value equals the stored count', async () => {
-    const a = await ask(tester.token, dashboard.guid, 'How did this week compare with last week? Show a chart.');
+  it('both weeks are in the OpenUI block and every value equals the stored count, this week included', async () => {
+    // The sample covers only whole past weeks, so add known current-week events: Visits 5, Enquiries 3 (the sample load truncates them later).
+    await writeThisWeek('visits', 5);
+    await writeThisWeek('enquiries', 3);
+    const a = await ask(tester.token, dashboard.guid, 'How did visits and enquiries do this week compared with last week? Show a chart.');
     expect(a.status).toBe(200);
     expect(a.contentType).toContain('text/event-stream');
     expect(a.events.at(-1)).toEqual({ type: 'done' });
@@ -188,6 +209,22 @@ describe('A15: a question gets a chart whose numbers equal get_figures', () => {
       const nums = values!.split(',').map((v) => Number(v.trim()));
       expect(nums).toHaveLength(labels.length);
       labels.forEach((label, i) => expect(nums[i], `${title} at ${label}`).toBe(counts!.get(label) ?? 0));
+    }
+
+    // Non-zero this week: Visits and Enquiries must each be a series (matched by the figure's title, any case) holding exactly the
+    // written counts for this week, and for last week the stored sample count (also non-zero). Parsing rule: a Series("title", [v1, v2, ...])
+    // call is read per figure; value i belongs to label i of the first chart call, a label being a Monday as YYYY-MM-DD.
+    const thisLabel = fmt(thisMonday);
+    const lastLabel = fmt(thisMonday - 7 * DAY);
+    for (const [id, written] of [['visits', 5], ['enquiries', 3]] as const) {
+      const title = dashboard.figures.find((f) => f.id === id)!.title.toLowerCase();
+      expect(byTitle.get(title)!.get(thisLabel), `get_figures this week for ${id}`).toBe(written);
+      expect(byTitle.get(title)!.get(lastLabel) ?? 0, `get_figures last week for ${id}`).toBeGreaterThan(0);
+      const found = series.find(([, t]) => t!.toLowerCase() === title);
+      expect(found, `a series for ${id}`).toBeDefined();
+      const nums = found![2]!.split(',').map((v) => Number(v.trim()));
+      expect(nums[labels.indexOf(thisLabel)], `${id} this week in the chart`).toBe(written);
+      expect(nums[labels.indexOf(lastLabel)], `${id} last week in the chart`).toBe(byTitle.get(title)!.get(lastLabel));
     }
 
     const answered = await questionEvents(dashboard.guid, 'question.answered');

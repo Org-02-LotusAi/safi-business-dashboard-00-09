@@ -5,49 +5,50 @@
 export const NOT_ON_DASHBOARD = '[not-on-dashboard]';
 
 /**
- * Removes the marker from streamed text, even when it arrives split across chunks, and remembers that it was seen.
- * Text that might be the start of the marker is held back until the next chunk shows what it is.
+ * Honours the marker only at the very start of the whole answer (after optional leading whitespace), even when it arrives
+ * split across chunks, removes it with the whitespace after it, and remembers that it was seen. Anywhere else the marker is
+ * ordinary text and is passed through unchanged. While the start of the answer could still become the marker it is held back.
  */
 export class MarkerStripper {
   seen = false;
   #buf = '';
+  /** True once the start of the answer is settled (marker found, or the answer began with something else). */
+  #decided = false;
   #skipSpace = false;
 
   push(chunk: string): string {
-    this.#buf += chunk;
-    let out = '';
-    for (;;) {
-      if (this.#skipSpace) {
-        this.#buf = this.#buf.replace(/^\s+/, '');
-        if (this.#buf === '') return out;
-        this.#skipSpace = false;
-      }
-      const i = this.#buf.indexOf(NOT_ON_DASHBOARD);
-      if (i >= 0) {
-        out += this.#buf.slice(0, i);
-        this.#buf = this.#buf.slice(i + NOT_ON_DASHBOARD.length);
-        this.seen = true;
-        this.#skipSpace = true;
-        continue;
-      }
-      // Hold back the longest tail that could still become the marker.
-      let keep = 0;
-      for (let n = Math.min(this.#buf.length, NOT_ON_DASHBOARD.length - 1); n > 0; n--) {
-        if (NOT_ON_DASHBOARD.startsWith(this.#buf.slice(this.#buf.length - n))) {
-          keep = n;
-          break;
-        }
-      }
-      out += this.#buf.slice(0, this.#buf.length - keep);
-      this.#buf = this.#buf.slice(this.#buf.length - keep);
-      return out;
+    if (this.#decided) {
+      if (!this.#skipSpace) return chunk;
+      const rest = chunk.replace(/^\s+/, '');
+      if (rest !== '') this.#skipSpace = false;
+      return rest;
     }
+    this.#buf += chunk;
+    const head = this.#buf.replace(/^\s+/, '');
+    if (head === '') return '';
+    if (head.startsWith(NOT_ON_DASHBOARD)) {
+      this.seen = true;
+      this.#decided = true;
+      this.#buf = '';
+      const rest = head.slice(NOT_ON_DASHBOARD.length).replace(/^\s+/, '');
+      this.#skipSpace = rest === '';
+      return rest;
+    }
+    if (NOT_ON_DASHBOARD.startsWith(head)) return '';
+    this.#decided = true;
+    const out = this.#buf;
+    this.#buf = '';
+    return out;
   }
 
-  /** The held-back tail at the end of the answer (it turned out not to be the marker). */
+  /**
+   * The text held back at the start of the answer. Call it at the end of every model step and at the end of the answer:
+   * what was held turned out not to be the marker. After a step that ended with only whitespace the start stays open.
+   */
   flush(): string {
-    const rest = this.#skipSpace ? '' : this.#buf;
+    const rest = this.#buf;
     this.#buf = '';
+    if (rest.trim() !== '') this.#decided = true;
     return rest;
   }
 }
