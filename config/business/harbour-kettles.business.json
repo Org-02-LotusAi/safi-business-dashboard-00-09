@@ -1,0 +1,67 @@
+{
+  "schema_version": "1.0.0",
+  "id": "harbour-kettles",
+  "name": "Harbour Kettles",
+  "legal_name": "Harbour Kettles Repair Ltd",
+  "website": "https://www.harbourkettles.example/",
+  "summary": "Harbour Kettles is a small made-up repair shop that mends electric and stovetop kettles. Customers bring a broken kettle or send it in, and the shop quotes a fixed repair price before any work starts.",
+  "offer": {
+    "name": "Kettle repair",
+    "description": "Repair of electric and stovetop kettles, with a fixed quote given before any work starts.",
+    "first_consultation": "free",
+    "pricing": "published"
+  },
+  "delivery": {
+    "total_weeks": 2,
+    "steps": [
+      {
+        "id": "quote",
+        "name": "Quote",
+        "first_week": 0,
+        "last_week": 0,
+        "what_happens": "The shop inspects the kettle and gives a fixed quote. Nothing is repaired until the customer agrees."
+      },
+      {
+        "id": "repair",
+        "name": "Repair",
+        "first_week": 1,
+        "last_week": 1,
+        "what_happens": "The shop repairs the kettle and tests it."
+      },
+      {
+        "id": "return",
+        "name": "Return",
+        "first_week": 2,
+        "last_week": 2,
+        "what_happens": "The customer collects the kettle, or it is posted back."
+      }
+    ]
+  },
+  "service": {
+    "channels": ["email", "phone"],
+    "human": "A repair technician at Harbour Kettles reads every request and steps in when needed.",
+    "runs_in": "The shop's own workshop and office."
+  },
+  "contact": {
+    "phone": "+1 555-010-0142",
+    "email": "hello@harbourkettles.example",
+    "address": "12 Quay Lane, Harbour Town"
+  },
+  "facts": [
+    {
+      "id": "what-we-do",
+      "title": "What Harbour Kettles does",
+      "text": "Harbour Kettles repairs electric and stovetop kettles."
+    },
+    {
+      "id": "fixed-quote",
+      "title": "A fixed quote first",
+      "text": "The shop gives a fixed price quote before any repair work starts."
+    },
+    {
+      "id": "contact",
+      "title": "How to reach Harbour Kettles",
+      "text": "Telephone +1 555-010-0142. Email hello@harbourkettles.example. Address: 12 Quay Lane, Harbour Town."
+    }
+  ]
+}

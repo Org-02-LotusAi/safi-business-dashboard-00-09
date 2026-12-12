@@ -1,0 +1,25 @@
+{
+  "businesses": {
+    "lotus-ai-works": {
+      "database": "biz_lotus_ai_works",
+      "read_user": "dash_lotus_ai_works",
+      "read_password_env": "CLICKHOUSE_PASSWORD_DASH_LOTUS_AI_WORKS",
+      "description_file": "config/business/lotus-ai-works.business.json"
+    },
+    "harbour-kettles": {
+      "database": "biz_harbour_kettles",
+      "read_user": "dash_harbour_kettles",
+      "read_password_env": "CLICKHOUSE_PASSWORD_DASH_HARBOUR_KETTLES",
+      "description_file": "config/business/harbour-kettles.business.json"
+    }
+  },
+  "service_events": {
+    "database": "safi_dashboard",
+    "write_user": "safi_dashboard_writer",
+    "write_password_env": "CLICKHOUSE_PASSWORD_SAFI_DASHBOARD_WRITER"
+  },
+  "sample_writer": {
+    "user": "sample_writer",
+    "password_env": "CLICKHOUSE_PASSWORD_SAMPLE_WRITER"
+  }
+}
