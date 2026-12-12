@@ -31,5 +31,6 @@ Json files we write that must refuse unknown fields (Templates, business descrip
 | ClickHouse server (clickhouse/clickhouse-server) | 25.12.11 | Apache-2.0 | Event store (Docker image) |
 | LiteLLM (ghcr.io/berriai/litellm) | v1.103.11 | MIT | Model gateway for the standard profile (Docker image) |
 | Supabase local stack (images started by the CLI) | pinned by CLI 3.6.0 | Apache-2.0 (Postgres: PostgreSQL License) | Sign-in and the dashboard list (Docker images) |
+| fastify | 5.12.9 | MIT | HTTP server of the dev-only Gateway stand-in (`packages/gateway-standin`) |
 
 More components are added here as each task introduces them.

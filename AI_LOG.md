@@ -21,3 +21,11 @@ Added the local infrastructure and both databases: `infra/docker-compose.yml` (C
 and the live Vitest tests A17 (second part) and A18.
 Decisions: the pinned Supabase CLI 3.6.0 reads `supabase/config.jsonc`, not `config.toml`, so the config is JSONC. ClickHouse passwords are sent to the server only as SHA-256 hashes.
 Read users have `GRANT SELECT` on their own `events` table only plus a `readonly = 1` settings profile. Seeded users carry no roles (this SOW has none).
+
+## 2026-12-12 - Task 3 - Sonnet worker
+
+Built the dev-only Gateway stand-in `packages/gateway-standin` (Fastify 5.12.9, port 8190, `npm run gateway:standin`): the four operations of
+`spec/instantiation.openapi.yaml` and nothing more. Bearer tokens are Supabase access tokens checked with `auth.getUser`; records live in `var/gateway/store.json`.
+Decisions: the stand-in has its own RFC 8785, UUID v7 and secret-check code (the Service writes its own in Task 4); request shapes are transcribed into Ajv 2020 schemas;
+a repeated Idempotency-Key (per owner and operation) is answered before the body is validated; Node's type stripping forbids TypeScript parameter properties, so none are used.
+Tests: 28 unit tests plus a live test that signs in the two seeded users against Supabase.
