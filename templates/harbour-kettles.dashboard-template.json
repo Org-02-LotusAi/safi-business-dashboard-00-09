@@ -1,0 +1,54 @@
+{
+  "schema_version": "1.0.0",
+  "name": "Harbour Kettles dashboard",
+  "business": "harbour-kettles",
+  "refresh_seconds": 120,
+  "figures": [
+    {
+      "id": "visits",
+      "title": "Visits",
+      "service": "safi-spa",
+      "event": "page.viewed",
+      "where": {},
+      "by": "week"
+    },
+    {
+      "id": "enquiries",
+      "title": "Enquiries",
+      "service": "safi-sales",
+      "event": "lead.added",
+      "where": {},
+      "by": "week"
+    },
+    {
+      "id": "calls",
+      "title": "Calls handled",
+      "service": "communication-assistant",
+      "event": "call.ended",
+      "where": {},
+      "by": "day"
+    },
+    {
+      "id": "won",
+      "title": "Repairs won",
+      "service": "safi-sales",
+      "event": "lead.moved",
+      "where": {
+        "to_stage": "won"
+      },
+      "by": "week"
+    }
+  ],
+  "layout": [
+    [
+      "visits",
+      "enquiries"
+    ],
+    [
+      "calls"
+    ],
+    [
+      "won"
+    ]
+  ]
+}

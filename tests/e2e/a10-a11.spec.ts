@@ -6,30 +6,13 @@ import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { expect, test, type FrameLocator, type Page } from '@playwright/test';
 import { repoRoot } from '../helpers/env.ts';
+import { figureRows } from '../helpers/page.ts';
 import { signIn } from './helpers.ts';
 
 // The expected figures and their order come from the Template file, not from the Service's answer.
 const template = JSON.parse(readFileSync(resolve(repoRoot, 'spec', 'lotus-dashboard.dashboard-template.json'), 'utf8')) as TemplateFile;
 // The page puts each figure in a container numbered by its position in the Template's figures (1-based): data-figure-index.
 const containerOf = (frame: FrameLocator, id: string) => frame.locator(`[data-figure-index="${template.figures.findIndex((f) => f.id === id) + 1}"]`);
-
-const MONTHS = ['jan', 'feb', 'mar', 'apr', 'may', 'jun', 'jul', 'aug', 'sep', 'oct', 'nov', 'dec'];
-/**
- * Normalise a week label from the page to YYYY-MM-DD. Accepted formats, tried in this order:
- * ISO `2026-10-12` (optionally followed by a time), `12 Oct 2026` / `12 Oct 26`, `Oct 12, 2026`. Anything else fails the test loudly.
- */
-function weekLabel(text: string): string {
-  const t = text.trim();
-  let m = /^(\d{4})-(\d{2})-(\d{2})/.exec(t);
-  if (m) return `${m[1]}-${m[2]}-${m[3]}`;
-  m = /^(\d{1,2})\s+([A-Za-z]{3})[a-z]*\.?,?\s+(\d{2}|\d{4})$/.exec(t);
-  let day: string | undefined, mon: string | undefined, year: string | undefined;
-  if (m) [, day, mon, year] = m;
-  else if ((m = /^([A-Za-z]{3})[a-z]*\.?\s+(\d{1,2}),?\s+(\d{2}|\d{4})$/.exec(t))) [, mon, day, year] = m;
-  const month = mon ? MONTHS.indexOf(mon.toLowerCase()) + 1 : 0;
-  if (!day || !year || month === 0) throw new Error(`Unrecognised week label on the page: "${text}"`);
-  return `${year.length === 2 ? '20' + year : year}-${String(month).padStart(2, '0')}-${day.padStart(2, '0')}`;
-}
 
 test.skip(process.env.RUN_PAGES !== '1', 'needs the Service serving Evidence pages: set RUN_PAGES=1');
 
@@ -55,7 +38,9 @@ async function openDashboard(page: Page): Promise<{ dash: DashboardJson; frame: 
   await link.click();
   const dash = (await (await response).json()) as DashboardJson;
   const frame = page.frameLocator('[data-testid=page-frame]');
-  await expect(frame.locator('table')).toHaveCount(template.figures.length, { timeout: 60_000 });
+  // The first build of a page takes about five minutes; the Service shows a self-reloading "being prepared" page until then.
+  await expect(frame.locator('[data-figure-index]')).toHaveCount(template.figures.length, { timeout: 12 * 60_000 });
+  await expect(frame.locator('[data-figure-index] tr:has(td)').first()).toBeAttached({ timeout: 60_000 });
   return { dash, frame };
 }
 
@@ -91,10 +76,8 @@ test('A11: every figure over 8 weeks equals var/sample-counts.json', async ({ pa
     const expected = table!.rows.find((r) => r.figure_id === id);
     expect(expected, `sample counts for figure ${id}`).toBeDefined();
     // Each figure's container holds one data table of all periods (period, count); rows are matched by week label (the Monday date), never by position.
-    const rows = await containerOf(frame, id).locator('table tbody tr').evaluateAll((trs) =>
-      trs.map((tr) => Array.from(tr.querySelectorAll('td')).map((td) => (td.textContent ?? '').trim())),
-    );
-    const countByWeek = new Map(rows.map((cells) => [weekLabel(cells[0] ?? ''), Number((cells[1] ?? '').replace(/[^0-9.-]/g, ''))]));
+    await expect.poll(async () => (await figureRows(containerOf(frame, id))).size, { timeout: 60_000 }).toBeGreaterThanOrEqual(table!.weeks.length);
+    const countByWeek = await figureRows(containerOf(frame, id));
     const byWeek = table!.weeks.map((week) => countByWeek.get(week));
     expect(byWeek, `figure ${id}`).toEqual(expected!.counts);
   }
