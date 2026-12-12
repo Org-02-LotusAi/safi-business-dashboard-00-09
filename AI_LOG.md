@@ -38,3 +38,11 @@ Built the Service core in `packages/service/src`: `config.ts` (businesses.json +
 Decisions: `sample_writer` gets TRUNCATE on the two business events tables (bootstrap extended) instead of putting admin credentials in the Service process; a test-mode guard stays in `loadSampleEvents`.
 A22 creates a throwaway database and read-only user (`biz_empty_test`, `dash_empty_test`) from the test and points the Service at a temporary businesses file, then drops them; `config/businesses.json` is untouched.
 Tests: 31 unit tests plus live tests for A11 (function level), A13, A14, A19, A22 and writeEvent.
+
+## 2026-12-12 - Task 5 part A - Sonnet worker
+
+Built the Service HTTP (Fastify 5.12.9, port 8180, `npm run service`) in `packages/service/src`: `app.ts` (`buildApp(deps)`, error handler, auth, test-mode route), `dashboards.ts` (create_dashboard, get_dashboard, get_figures),
+`gateway.ts` (client for the four Gateway operations, always the caller token), `store.ts` (Supabase `dashboards` through a caller-scoped client so RLS decides), `templates.ts` (Template read via Gateway, re-checked, cached by GUID), `auth.ts`, `problem.ts`.
+Decisions: a repeat Idempotency-Key returns 200 and the stored row and writes no second event; refusals after the Template is read also write `dashboard.created` refused {figures, reason}; an unknown business is 400 invalid-request;
+`get_figures` defaults from/to to eight whole weeks plus the current week; logs keep only method, path, id and status and redact secret-looking keys.
+Tests: 12 live tests (A01, A03, A04, A05, A06, A21, A17 part 1) against the stand-in Gateway, Supabase and ClickHouse, plus 5 unit tests. Part B (refresh, pages, page-ticket, static) is not done.

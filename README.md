@@ -24,16 +24,23 @@ Json files we write that must refuse unknown fields (Templates, business descrip
 | ajv-formats | 3.0.1 | MIT | Formats for Ajv |
 | typescript | 7.0.2 | Apache-2.0 | Type checking (dev) |
 | @clickhouse/client | 1.26.0 | Apache-2.0 | ClickHouse client for the bootstrap, tests and the Service (`packages/service`: counting, events, sample events) |
-| @supabase/supabase-js | 2.120.0 | MIT | Supabase client (seed-users, later the Service) |
+| @supabase/supabase-js | 2.120.0 | MIT | Supabase client (seed-users; the Service: sign-in check and the dashboard list) |
 | supabase (CLI) | 3.6.0 | MIT | Runs the local Supabase stack (dev) |
 | vitest | 5.1.2 | MIT | Test runner (dev) |
 | @types/node | 22.20.8 | MIT | Node type definitions (dev) |
 | ClickHouse server (clickhouse/clickhouse-server) | 25.12.11 | Apache-2.0 | Event store (Docker image) |
 | LiteLLM (ghcr.io/berriai/litellm) | v1.103.11 | MIT | Model gateway for the standard profile (Docker image) |
 | Supabase local stack (images started by the CLI) | pinned by CLI 3.6.0 | Apache-2.0 (Postgres: PostgreSQL License) | Sign-in and the dashboard list (Docker images) |
-| fastify | 5.12.9 | MIT | HTTP server of the dev-only Gateway stand-in (`packages/gateway-standin`) |
+| fastify | 5.12.9 | MIT | HTTP server of the Service (`packages/service`) and of the dev-only Gateway stand-in (`packages/gateway-standin`) |
 
 More components are added here as each task introduces them.
+
+## Running the Service
+
+`npm run service` (Node 22, stack up, the Gateway or its stand-in up, `.env` present) listens on `SERVICE_PORT` (8180). The API is under `/v1` (`spec/safi-dashboard.openapi.yaml`).
+This part provides `create_dashboard`, `get_dashboard`, `get_figures` and `load_sample_events` (test mode only, `SAFI_TEST_MODE=1`).
+`get_figures` with no `from`/`to` returns the eight whole weeks before this week plus the current week (Monday to the next Monday, UTC).
+Live tests: `npx vitest run tests/acceptance/a01-a06-a21-service.test.ts` (needs `npm run gateway:standin`).
 
 ## Sample events
 
