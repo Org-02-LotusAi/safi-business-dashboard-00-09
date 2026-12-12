@@ -12,12 +12,22 @@
     "packages/*"
   ],
   "scripts": {
-    "validate:spec": "node scripts/validate-spec.mjs"
+    "validate:spec": "node scripts/validate-spec.mjs",
+    "test": "vitest run",
+    "up": "bash scripts/up.sh",
+    "setup-env": "node scripts/setup-env.ts",
+    "bootstrap": "node --env-file=.env infra/clickhouse/bootstrap.ts",
+    "seed-users": "node --env-file=.env scripts/seed-users.ts"
   },
   "devDependencies": {
     "@apidevtools/swagger-parser": "13.1.0",
+    "@clickhouse/client": "1.26.0",
+    "@supabase/supabase-js": "2.120.0",
+    "@types/node": "22.20.8",
     "ajv": "8.20.0",
     "ajv-formats": "3.0.1",
-    "typescript": "7.0.2"
+    "supabase": "3.6.0",
+    "typescript": "7.0.2",
+    "vitest": "5.1.2"
   }
 }
