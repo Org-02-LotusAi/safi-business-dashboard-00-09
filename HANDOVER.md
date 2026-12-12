@@ -1,0 +1,70 @@
+# Handover: Safi Business Dashboard (SOW 00-09)
+
+Copyright 2026 Lotus AI Works LLC. Proprietary and confidential. No secret value is in this file or in the repository.
+
+## What is handed over
+
+| Item | Where |
+|---|---|
+| The running Service | `http://127.0.0.1:8180` (the web app is served at `/`, the API under `/v1`). Started by `npm run service`, or by the test runner and the proof runner for the time they run. |
+| The Gateway stand-in (ours) | `http://127.0.0.1:8190`, started by `npm run gateway:standin`. See "Unfinished or known to be wrong". |
+| The Lotus AI Works test dashboard | `http://127.0.0.1:8180/d/<id>`, where `<id>` is the address the proof prints in step 2 (`evidence/proof-<timestamp>/proof-steps.md`) and the one listed under *My dashboards* for the tester. The proof makes it fresh each run, so the id changes per run. Its figures page is served at `http://127.0.0.1:8180/pages/<id>/` only to the signed-in owner. |
+| Deployment | **Local only in this delivery.** Everything runs on one machine (Docker for ClickHouse and LiteLLM, the Supabase CLI stack, Node for the Service). It is not deployed in our own cloud. |
+| The repository | The frozen version is the Git tag `handover-00-09` (created by the controller after the last run). It has the lockfiles, the sample script (`scripts/sample-events.ts`) and no secrets (A23 scans every tracked file and the Git history). |
+| Saved output of every test, run live | `evidence/<timestamp>/` of the last `npm run test:all`: one output file per suite, `summary.md` (table A01 to A23, PASS or FAIL, which test proves each) and screenshots. Latest full run: `evidence/2026-12-12T12-41-38-096Z` (A01 to A23 all PASS). |
+| The recording of the proof | `evidence/proof-<timestamp>/proof-video.webm` of the last `npm run proof`, with `proof-steps.md` (each step: what was done, what was seen, PASS or FAIL), `step1-sample-table.txt` (the printed table), `step8-refusal.txt` (the ClickHouse refusal) and screenshots. The newest `evidence/proof-*` folder is the one to use. |
+| One-page guide | `GUIDE.md` |
+| AI work log | `AI_LOG.md` |
+| Open source list | `README.md`, preamble |
+
+`evidence/`, `var/` and `test-results/` are outputs and are not in Git. They are delivered next to the repository as files.
+
+## Sign-in for our tester
+
+- Address: `http://127.0.0.1:8180`
+- Email: `tester@lotus.test`
+- Password: in `.env` as `TESTER_PASSWORD`. The file is not in Git. `npm run setup-env` writes it and `npm run seed-users` creates the sign-in in Supabase.
+- A second sign-in (`SECOND_EMAIL` and `SECOND_PASSWORD` in `.env`) exists to show that one person cannot see another person's dashboards.
+
+## How to run it
+
+Needs Node 22 (use `fnm exec --using=22 ...` when plain `node` is another version), Docker running, a root `.env` with `ANTHROPIC_API_KEY` and `STANDARD_MODEL`, internet access, and Playwright's Chromium (`npx playwright install chromium`).
+
+1. `npm install`, then `npm run pages:install` once (installs the page builder, about 5 minutes).
+2. `npm run up` starts Supabase, completes `.env`, starts ClickHouse and LiteLLM, sets up the two business databases and their read-only users, and seeds the two test sign-ins.
+3. To run it by hand: `npm run gateway:standin` and `npm run service` (two terminals), after `npm run -w packages/web build` once. With `SAFI_TEST_MODE=1` in the Service's environment the test-only operations (load sample events, refresh now) work; without it they are refused.
+4. `npm run test:all` runs everything live and saves `evidence/<timestamp>/`. It builds the web app and starts and stops the Gateway stand-in and the Service itself. It takes about 40 minutes (two page builds of about 5 minutes each) and about 6 model calls. Stop a Service or stand-in you started by hand first: the runner uses the same ports.
+5. `npm run proof` runs the proof on Lotus AI Works (steps 1 to 9 of the SOW) in one browser session with the video on. It first resets this project's state (Supabase database reset and re-seed, the stand-in's store, old built pages), then starts the stand-in and the Service itself. It takes 30 to 45 minutes (three page builds of about 5 minutes each).
+6. `npm run test:unit` runs only the fast unit tests.
+
+## Unfinished or known to be wrong
+
+Every test of the SOW, A01 to A23, passes live (A08 and A09 do not exist in the SOW). These are the limits and known faults.
+
+What the SOW's final set-up will change:
+- **The Gateway is our own stand-in.** `packages/gateway-standin` implements `spec/instantiation.openapi.yaml` for development and testing only: one JSON file store (`var/gateway/store.json`), Supabase tokens for sign-in, GUIDs and receipts as the spec says. The colleague's real Gateway plugs in through `GATEWAY_BASE_URL`; the Service depends on nothing of the stand-in beyond that spec. The Service has not been run against the real Gateway.
+- **Local-only deployment.** It is not deployed in our own cloud. The addresses above work on the machine that runs it.
+- **Viewers need internet.** Each dashboard page's browser downloads DuckDB's parquet extension from `extensions.duckdb.org`; with no internet the figures do not show.
+
+What the tester will notice:
+- **The first page build takes about 5 minutes** per dashboard (Evidence builds once, one build at a time). Until then the dashboard shows "This dashboard is being prepared" and reloads itself. A second dashboard opened straight after waits in the queue behind the first.
+- **The web app's JavaScript bundle is 2.9 MB** (no code splitting). The layout was not checked on a phone.
+- **Old dashboards are all refreshed every cycle**, so many test dashboards slow the machine. The test run and the proof reset the database before they start to avoid this.
+- **Answer numbers are enforced by the prompt, not checked by the Service.** The AI is told to use only numbers from `get_figures`. A15 checks that the chart's numbers equal the figures, but the Service does not verify any answer, so a model could still err.
+- **The setup chat's protection against repeats is per process.** The map that stops a repeated "create the dashboard" in one conversation from making two dashboards is kept in the Service's memory; restarting the Service forgets it.
+- **Test mode is a switch of the Service process (`SAFI_TEST_MODE=1`).** The proof and the tests depend on it (sample events, refresh now, the sample writer). Never use it with real data: loading the sample events truncates the business events tables.
+- Questions that are not counts (money, averages, rates) are refused by design (out of scope in the SOW).
+
+Smaller known faults (none makes a test fail):
+- A page ticket can be replayed during its 2 minutes of life.
+- The stand-in answers a repeated Idempotency-Key with the stored record even if the body differs, and a damaged `store.json` stops it from starting.
+- A figure whose label matches no week is shown as zero, and a `where` value of an empty string matches a missing key.
+- If the Gateway accepts a dashboard and the save then fails, the `dashboard.created` event is not recovered; a refusal event is not written when the Template cannot be read.
+- A dashboard slug that equals another request's idempotency key gives a 502 instead of a clean error.
+- Killing the test runner by hand leaves the Evidence build processes running (the proof runner stops its processes as a tree).
+- A16's browser wording check is loose (any plain refusal that names revenue passes), and the A15 test adds a few events each run.
+- `refresh_dashboard` over HTTP and `load_sample_events` exist only in test mode, as the contract says.
+
+## Secret check
+
+The final scan is A23 (tracked files, Git history, built pages, logs, the stand-in's store, `evidence/`, the web bundle). The proof runner also scans each proof folder. Both report counts and paths only, never a value.

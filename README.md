@@ -62,7 +62,10 @@ Json files we write that must refuse unknown fields (Templates, business descrip
 | unist-util-visit | 4.1.2 | MIT | Peer of Evidence |
 | DuckDB parquet extension (fetched by the viewer's browser from extensions.duckdb.org) | v1.4.3 | MIT | Read by Evidence's in-browser DuckDB to load page data; not installed by us |
 
-More components are added here as each task introduces them.
+| Chromium (the build Playwright downloads with `npx playwright install chromium`) | the build of `@playwright/test` 1.66.0 | BSD-3-Clause (Chromium; bundled third-party parts under their own licences) | Browser for the tests and the proof (dev; not part of the Service) |
+| Docker images pulled by the CLI and the compose file | as pinned in `infra/docker-compose.yml` and by Supabase CLI 3.6.0 | see the rows above | ClickHouse, LiteLLM and the Supabase stack run from the publishers' images, unmodified |
+
+The list is complete for this delivery: every package named in a `package.json` of this repository (`package.json`, `packages/*/package.json`, `packages/pages-base/package.json`), every Docker image the stack starts, and the one file the viewer's browser downloads. Versions and licences above were read from the installed packages (`package.json` "version" and "license") and from `infra/docker-compose.yml`; packages that these pull in on their own (transitive dependencies, fixed by the lockfiles) are not listed one by one. No open source component is modified: the Service only configures and calls them.
 
 ## Web app
 
