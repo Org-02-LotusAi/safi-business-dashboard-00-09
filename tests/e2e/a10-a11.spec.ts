@@ -15,6 +15,8 @@ const template = JSON.parse(readFileSync(resolve(repoRoot, 'spec', 'lotus-dashbo
 const containerOf = (frame: FrameLocator, id: string) => frame.locator(`[data-figure-index="${template.figures.findIndex((f) => f.id === id) + 1}"]`);
 
 test.skip(process.env.RUN_PAGES !== '1', 'needs the Service serving Evidence pages: set RUN_PAGES=1');
+// The newest Lotus dashboard may still be waiting for its one page build (about 5 minutes, one build at a time).
+test.describe.configure({ timeout: 15 * 60_000 });
 
 interface DashboardJson {
   guid: string;
