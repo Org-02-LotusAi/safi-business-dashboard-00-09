@@ -17,6 +17,8 @@
   "scripts": {
     "validate:spec": "node scripts/validate-spec.mjs",
     "test": "vitest run",
+    "test:unit": "vitest run packages",
+    "test:all": "node tests/runner.ts",
     "up": "bash scripts/up.sh",
     "setup-env": "node scripts/setup-env.ts",
     "bootstrap": "node --env-file=.env infra/clickhouse/bootstrap.ts",
