@@ -1,0 +1,48 @@
+# Copyright 2026 Lotus AI Works LLC. Proprietary and confidential.
+# Local infrastructure: ClickHouse (events) and LiteLLM (model gateway for the `standard` profile).
+# Supabase is started separately by the Supabase CLI (scripts/up.sh).
+# Credentials come from the gitignored root .env, which compose does not read by itself from this directory, so run:
+#   docker compose --env-file .env -f infra/docker-compose.yml up -d
+# Ports avoid the sibling SOW 00-08 stack (8123, 4000).
+name: safi-dashboard
+
+services:
+  clickhouse:
+    image: clickhouse/clickhouse-server:25.12.11
+    ports:
+      - "8124:8123"
+    environment:
+      CLICKHOUSE_USER: ${CLICKHOUSE_ADMIN_USER:?set CLICKHOUSE_ADMIN_USER in .env}
+      CLICKHOUSE_PASSWORD: ${CLICKHOUSE_ADMIN_PASSWORD:?set CLICKHOUSE_ADMIN_PASSWORD in .env}
+      CLICKHOUSE_DEFAULT_ACCESS_MANAGEMENT: "1"
+    volumes:
+      - clickhouse-data:/var/lib/clickhouse
+    ulimits:
+      nofile: { soft: 262144, hard: 262144 }
+    healthcheck:
+      test: ["CMD-SHELL", "wget -q --spider http://localhost:8123/ping || exit 1"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+
+  litellm:
+    image: ghcr.io/berriai/litellm:v1.103.11
+    command: ["--config", "/app/config.yaml", "--port", "4000"]
+    ports:
+      - "4001:4000"
+    environment:
+      LITELLM_MASTER_KEY: ${LITELLM_MASTER_KEY:?set LITELLM_MASTER_KEY in .env}
+      STANDARD_MODEL: ${STANDARD_MODEL:?set STANDARD_MODEL in .env}
+      ANTHROPIC_API_KEY: ${ANTHROPIC_API_KEY:-}
+      OPENAI_API_KEY: ${OPENAI_API_KEY:-}
+    volumes:
+      - ./litellm/config.yaml:/app/config.yaml:ro
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:4000/health/liveliness')"]
+      interval: 10s
+      timeout: 5s
+      retries: 30
+      start_period: 30s
+
+volumes:
+  clickhouse-data:

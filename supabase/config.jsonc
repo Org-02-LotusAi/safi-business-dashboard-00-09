@@ -1,0 +1,41 @@
+// Copyright 2026 Lotus AI Works LLC. Proprietary and confidential.
+// Local Supabase for SOW 00-09. Ports avoid the sibling SOW 00-08 stack (54321-54329).
+// Only Auth and the database API are used; everything else is off.
+{
+  "$schema": "https://supabase.com/schemas/config/v1.json",
+  "project_id": "safi-dashboard",
+  "api": {
+    "enabled": true,
+    "port": 55321,
+    "schemas": ["public", "graphql_public"],
+    "extra_search_path": ["public", "extensions"],
+    "max_rows": 1000
+  },
+  "db": {
+    "port": 55322,
+    "shadow_port": 55320,
+    "health_timeout": "2m",
+    "major_version": 17,
+    "pooler": { "enabled": false, "port": 55329 },
+    "migrations": { "enabled": true, "schema_paths": [] },
+    "seed": { "enabled": false }
+  },
+  "realtime": { "enabled": false },
+  "studio": { "enabled": false, "port": 55323 },
+  "local_smtp": { "enabled": false, "port": 55324 },
+  "storage": { "enabled": false },
+  "analytics": { "enabled": false, "port": 55327 },
+  "edge_runtime": { "enabled": false, "inspector_port": 55383 },
+  "auth": {
+    "enabled": true,
+    "site_url": "http://localhost:8180",
+    "additional_redirect_urls": ["http://localhost:8180"],
+    "jwt_expiry": 3600,
+    "enable_refresh_token_rotation": true,
+    "refresh_token_reuse_interval": 10,
+    "enable_signup": false,
+    "enable_anonymous_sign_ins": false,
+    "minimum_password_length": 6,
+    "email": { "enabled": true, "enable_confirmations": false }
+  }
+}

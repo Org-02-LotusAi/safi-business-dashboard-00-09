@@ -1,0 +1,11 @@
+# Copyright 2026 Lotus AI Works LLC. Proprietary and confidential.
+# LiteLLM proxy config. The `standard` profile is the only model the Service asks for.
+# To change the model behind it, edit STANDARD_MODEL in the root .env; nothing in this file changes.
+# The provider key (ANTHROPIC_API_KEY) is read by LiteLLM from the container environment.
+model_list:
+  - model_name: standard
+    litellm_params:
+      model: os.environ/STANDARD_MODEL
+
+general_settings:
+  master_key: os.environ/LITELLM_MASTER_KEY
