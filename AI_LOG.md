@@ -65,3 +65,9 @@ Review fixes in ask_dashboard: the tool loop is strictly bounded (after the last
 `[not-on-dashboard]` is honoured only at the very start of the whole answer (leading whitespace allowed, any chunk split), anywhere else it is ordinary text left as-is; the held-back start is flushed at the end of every model step.
 A15 now writes known current-week events first (Visits 5, Enquiries 3 via the sample writer) and checks the chart's this-week and last-week values for those two figures against get_figures (non-zero).
 Tests: packages/service 47 passed; live a02-a15-a16-ask 4 passed (one model run).
+
+## 2026-12-12 - Task 7 web front end - Sonnet worker
+
+Added `packages/web` (Vite 8.4.2, React 19.3.1, @assistant-ui/react 0.15.40 LocalRuntime): Supabase email+password sign-in, My dashboards (Supabase `dashboards` select, RLS-scoped), `/d/<slug>` view (Evidence page in an iframe opened from `page_url` of the page-ticket, chat bound to the dashboard, `get_dashboard` polled every 5 s and the iframe reloaded when `last_refreshed_at` changes), setup chat on the home page with a .json attachment adapter that inlines the file text into the user message.
+Decisions: a `ChatModelAdapter` streams `POST /v1/ask` and shows tool progress as a status line from message metadata (no tool-call parts, so the runtime never waits for a tool result); answers are split with `splitAnswer` and the block is drawn with `Renderer`; routing is a 20-line History API helper (no router library); only `SUPABASE_URL`/`SUPABASE_ANON_KEY` are mapped into the bundle by `vite.config.ts` (no new VITE_ names in .env); the OpenUI prompt for the Service is already written by `packages/chat-ui-lib` (Task 6), not by the web build.
+Tests: Playwright (`playwright.config.ts`, `tests/e2e`): sign-in, wrong password, mocked streamed answer with an OpenUI chart, attached .json inlined, error event shown, a live ask (RUN_LIVE=1); A10/A11 in `tests/e2e/a10-a11.spec.ts` run only with RUN_PAGES=1.

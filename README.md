@@ -38,8 +38,20 @@ Json files we write that must refuse unknown fields (Templates, business descrip
 | react, react-dom | 19.3.1 | MIT | Peers of OpenUI (chat library, later the web app) |
 | zod | 4.6.7 | MIT | Peer of OpenUI (component schemas) |
 | zustand | 4.5.7 | MIT | Peer of `@openuidev/react-ui` |
+| @assistant-ui/react | 0.15.40 | MIT | Chat runtime and primitives of the web app (`packages/web`) |
+| react-markdown | 10.1.0 | MIT | Draws the words of an answer as markdown (`packages/web`) |
+| vite | 8.4.2 | MIT | Dev server and build of the web app (dev) |
+| @vitejs/plugin-react | 6.3.1 | MIT | React support for Vite (dev) |
+| @types/react, @types/react-dom | 19.3.3, 19.3.0 | MIT | React type definitions (dev) |
+| @playwright/test | 1.66.0 | Apache-2.0 | Browser tests of the web app (`tests/e2e`, dev) |
 
 More components are added here as each task introduces them.
+
+## Web app
+
+`packages/web` (Vite, React 19): sign-in, My dashboards, `/d/<slug>` (the Evidence page in an iframe plus a chat bound to that dashboard). The Supabase address and public key come from `SUPABASE_URL` and `SUPABASE_ANON_KEY` in `.env` (only those two reach the browser).
+`npm run -w packages/web build` writes `packages/web/dist` (the Service serves it); `npm run -w packages/web dev` serves it on 5173 and proxies `/v1` and `/pages` to the Service on 8180. The OpenUI prompt for the Service is written by `npm run -w packages/chat-ui-lib prompt`.
+Browser tests: `npx playwright test` (Node 22; starts the Vite dev server; stack up). `RUN_PAGES=1` also runs A10 and A11, which read the Evidence page and need the Service serving pages. `BASE_URL=http://127.0.0.1:8180` tests the built app served by the Service.
 
 ## Running the Service
 
