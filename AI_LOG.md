@@ -12,3 +12,12 @@ open source preamble table, and `scripts/validate-spec.mjs` (`npm run validate:s
 Decisions: added `get_page_ticket` as a helper operation (D6); `refresh_dashboard` and `load_sample_events` are documented as test-mode-only over HTTP;
 `ask_dashboard` streams server-sent events described by an `AskEvent` schema; Problem types extended as D4 requires.
 Ajv runs with `allowUnionTypes` because the supplied `event.schema.json` uses type unions.
+
+## 2026-12-12 - Task 2 - Sonnet worker
+
+Added the local infrastructure and both databases: `infra/docker-compose.yml` (ClickHouse 25.12.11 on 8124, LiteLLM v1.103.11 on 4001, no Langfuse),
+`infra/litellm/config.yaml`, `supabase/` (project `safi-dashboard`, ports 55320-55329, D5 migration with RLS), `infra/clickhouse/bootstrap.ts` (D1/D2, idempotent),
+`scripts/setup-env.ts`, `scripts/seed-users.ts`, `scripts/up.sh`, `.env.example`, `config/businesses.json` and both business descriptions,
+and the live Vitest tests A17 (second part) and A18.
+Decisions: the pinned Supabase CLI 3.6.0 reads `supabase/config.jsonc`, not `config.toml`, so the config is JSONC. ClickHouse passwords are sent to the server only as SHA-256 hashes.
+Read users have `GRANT SELECT` on their own `events` table only plus a `readonly = 1` settings profile. Seeded users carry no roles (this SOW has none).
