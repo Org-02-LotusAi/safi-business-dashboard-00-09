@@ -364,9 +364,10 @@ describe('A06: a Template that holds a ClickHouse password is refused', () => {
     await a.close();
   });
 
-  it('create_dashboard also refuses the password under a normal key and inside a title, without repeating it', async () => {
+  it('create_dashboard also refuses the password as a key, under a normal key and inside a title, without repeating it', async () => {
     const variants: [string, (t: Record<string, any>) => void][] = [
       ['a normal key', (t) => { t.figures[0].where = { to_stage: password }; }],
+      ['a key', (t) => { t.figures[0].where = { [password]: 1 }; }],
       ['a title', (t) => { t.figures[0].title = `Won (${password})`; }],
     ];
     for (const [what, mutate] of variants) {

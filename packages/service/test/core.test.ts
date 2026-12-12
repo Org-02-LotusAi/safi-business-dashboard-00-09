@@ -83,7 +83,16 @@ describe('secret check', () => {
     expect(findSecrets({ where: { to_stage: 'fake-held-pw-0123456789' } }, '', held)).toEqual(['/where/to_stage']);
     expect(findSecrets({ title: 'Won (fake-held-pw-0123456789) deals' }, '', held)).toEqual(['/title']);
     expect(findSecrets({ list: ['ok', 'x fake-held-pw-0123456789'] }, '', held)).toEqual(['/list/1']);
-    expect(findSecrets({ 'fake-held-pw-0123456789': 1 }, '', held)).toEqual(['/fake-held-pw-0123456789']);
+    expect(findSecrets({ 'fake-held-pw-0123456789': 1 }, '', held)).toEqual(['/<key>']);
+    expect(findSecrets({ a: { 'x/fake-held-pw-0123456789': { deep: 1 } } }, '', held)).toEqual(['/a/<key>']);
+    expect(findSecrets({ 'sk-ant-abcdefghijklmnopqrstu': 1 })).toEqual(['/<key>']);
+    expect(findSecrets({ n: 123456789012 }, '', ['123456789'])).toEqual(['/n']);
+    expect(findSecrets({ n: true }, '', ['true'])).toEqual([]);
+    expect(findSecrets({ n: true }, '', ['truetrue1'])).toEqual([]);
+    expect(findSecrets({ title: 'has short pw inside' }, '', ['pw'])).toEqual([]);
+    for (const doc of [{ 'fake-held-pw-0123456789': 1 }, { title: 'Won (fake-held-pw-0123456789)' }, { where: { to_stage: 'fake-held-pw-0123456789' } }]) {
+      expect(JSON.stringify(findSecrets(doc, '', held))).not.toContain('fake-held-pw-0123456789');
+    }
     expect(findSecrets({ title: 'plain' }, '', held)).toEqual([]);
     expect(findSecrets({ title: 'plain' }, '', [''])).toEqual([]);
   });
