@@ -1,0 +1,1 @@
+removed the Gateway stand-in store (var/gateway); removed 1 old dashboard page folders (var/pages)

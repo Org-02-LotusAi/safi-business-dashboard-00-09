@@ -1,0 +1,20 @@
+# validate spec files
+# node scripts/validate-spec.mjs
+# started 2026-12-12T15:28:05.312Z
+
+PASS  instantiation.openapi.yaml is valid OpenAPI 3.1.0
+PASS  safi-dashboard.openapi.yaml is valid OpenAPI 3.1.0
+PASS  safi-dashboard operations: ask_dashboard, create_dashboard, get_dashboard, get_figures, get_page_ticket, load_sample_events, refresh_dashboard
+PASS  safi-dashboard has schemas CreateDashboardRequest, Dashboard, Figures, AskRequest, SampleCountsTable, Problem
+PASS  business.schema.json compiles (Ajv 2020, strict)
+PASS  dashboard-template.schema.json compiles (Ajv 2020, strict)
+PASS  event.schema.json compiles (Ajv 2020, strict)
+PASS  lotus-ai-works.business.json passes business.schema.json
+PASS  lotus-dashboard.dashboard-template.json passes dashboard-template.schema.json
+PASS  Template with no figures is refused
+PASS  Template with schema_version 2.0.0 is refused
+PASS  Template with an unknown field is refused
+
+validate:spec OK
+
+# exit code 0 after 2 s

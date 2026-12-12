@@ -99,7 +99,7 @@ Decisions: A08 and A09 are not in the SOW and show as n/a; the Service is starte
 
 A first full run failed in the browser step; the cause was read from the saved output. Fixes: A10 and A11 repeat a read that lands in a page reload (the web app reloads the page after each refresh); A16 query window in microseconds so the previous test's reads are not counted; a dashboard's address `/d/<key>` is its slug, so the web app opens the address it was given; A15 accepts weeks as chart categories or as series names and compares every drawn number with `get_figures`; the runner starts the Service with `SAFI_EAGER_BUILD=0` so A10 is not queued behind pages of earlier dashboards.
 Review of the whole Task 8: the history scan no longer puts a secret on git's command line (so an error message cannot leak it), a server that fails to start is stopped, A07 owner checks and the Harbour leak check were tightened, A23 fails on skipped short secrets.
-Result: one full live run (`evidence/2026-12-12T12-41-38-096Z`) with A01 to A23 all PASS.
+Result: one full live run with A01 to A23 all PASS (that folder was later replaced by the final run below).
 
 ## 2026-12-12 - Task 9 (proof, docs, handover) - Sonnet worker
 
@@ -110,3 +110,9 @@ Wrote `GUIDE.md` (one page), `HANDOVER.md` (addresses, tester sign-in by variabl
 ## 2026-12-12 - Proof step 4 held to the SOW's one minute
 
 Step 4 of the proof now passes only if the figure rises by one within 60 s, the SOW's "within a minute" (commit 841928b; before it allowed 75 s). The page data is refreshed with a 10 s margin before `refresh_seconds`, and A12 measured about 43 to 50 s, so the one minute holds.
+
+## 2026-12-12 - Proof runs, final whole-branch review and freeze - Opus review, Sonnet workers
+
+Recorded proof `evidence/proof-2026-12-12T15-00-12-798Z`: steps 1 to 9 all PASS (step 4 drawn 33 s after the event). One earlier proof run was stopped by the machine running out of memory during the first page build, and was discarded.
+Final whole-branch review (Opus) found no broken behaviour but gaps a buyer would hit: the Service host was fixed to 127.0.0.1 (now `SERVICE_HOST`, and `GATEWAY_STANDIN_HOST` for the stand-in); a Template holding a ClickHouse password under an ordinary key or in a title was not refused (the Service now refuses any value or key containing a password it holds, without ever echoing it); a signed-in user could insert a dashboards row straight through Supabase (a new migration removes that grant; `create_dashboard` inserts with the service role and the verified caller as owner; test added); Supabase failure codes now reach the logs; the contract declares every response the code can return; HANDOVER and README corrected and the known limits added (any signed-in person may pick any configured business; practical minimum `refresh_seconds`; the real Gateway must accept the same sign-in tokens).
+Final full live run `evidence/2026-12-12T15-28-05-124Z` at `0da545a`: A01 to A23 all PASS. A re-review of that fix found a held password used as a Template key echoed in the error path; fixed in `cf951e4` and checked by the unit tests and the live A01/A06/A21 file. The proof was run again at `0da545a`: steps 1 to 8 PASS, then stopped in step 9 by the out-of-memory guard (kept as `evidence/proof-2026-12-12T15-38-18-605Z`, logs and screenshots only).

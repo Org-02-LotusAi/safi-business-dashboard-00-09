@@ -1,0 +1,55 @@
+# live acceptance A07 (three rule-breaking tests)
+# node node_modules/vitest/vitest.mjs run tests/acceptance/a07-break-rules.test.ts --reporter=default --reporter=json --outputFile.json=.\evidence\2026-12-12T15-28-05-124Z\33-a07.json
+# started 2026-12-12T15:34:32.432Z
+
+
+ RUN  v5.1.2 C:/Users/Jaith/Desktop/Lotus Interworks/Business_Dashboard
+
+stderr | tests/acceptance/a07-break-rules.test.ts > A07 (c), rule 2: a dashboard only reads > every business read client of the Service reports readonly = 1 and refuses an INSERT
+[2026-12-12T15:34:40.953Z][ERROR][@clickhouse/client][Connection] Insert: HTTP request error. 
+Arguments: {
+  operation: 'Insert',
+  connection_id: 'f950cfee-780a-4ef0-8181-f250944d8af9',
+  query_id: '68bba788-1399-4c32-beef-2c092f593e33',
+  with_abort_signal: false,
+  session_id: undefined,
+  clickhouse_settings: {}
+} 
+Caused by: ClickHouseError: dash_lotus_ai_works: Not enough privileges. To execute this query, it's necessary to have the grant INSERT(event_guid, time, service, name, outcome, template_guid, instance_guid, actor_guid, trace_id, data) ON biz_lotus_ai_works.events.
+    at parseError (C:\Users\Jaith\Desktop\Lotus Interworks\Business_Dashboard\node_modules\@clickhouse\client\dist\common\error\error.js:203:20)
+    at ClientRequest.onResponse (C:\Users\Jaith\Desktop\Lotus Interworks\Business_Dashboard\node_modules\@clickhouse\client\dist\connection\socket_pool.js:254:91)
+    at process.processTicksAndRejections (node:internal/process/task_queues:103:5) {
+  code: '497',
+  type: 'ACCESS_DENIED'
+}
+
+stderr | tests/acceptance/a07-break-rules.test.ts > A07 (c), rule 2: a dashboard only reads > every business read client of the Service reports readonly = 1 and refuses an INSERT
+[2026-12-12T15:34:40.991Z][ERROR][@clickhouse/client][Connection] Insert: HTTP request error. 
+Arguments: {
+  operation: 'Insert',
+  connection_id: '652cc631-c951-4cd4-89eb-aacf9aa7e73c',
+  query_id: 'dc97a7d8-706e-49e9-bfc6-7930ee83814d',
+  with_abort_signal: false,
+  session_id: undefined,
+  clickhouse_settings: {}
+} 
+Caused by: ClickHouseError: dash_harbour_kettles: Not enough privileges. To execute this query, it's necessary to have the grant INSERT(event_guid, time, service, name, outcome, template_guid, instance_guid, actor_guid, trace_id, data) ON biz_harbour_kettles.events.
+    at parseError (C:\Users\Jaith\Desktop\Lotus Interworks\Business_Dashboard\node_modules\@clickhouse\client\dist\common\error\error.js:203:20)
+    at ClientRequest.onResponse (C:\Users\Jaith\Desktop\Lotus Interworks\Business_Dashboard\node_modules\@clickhouse\client\dist\connection\socket_pool.js:254:91)
+    at process.processTicksAndRejections (node:internal/process/task_queues:103:5) {
+  code: '497',
+  type: 'ACCESS_DENIED'
+}
+
+ ✓ tests/acceptance/a07-break-rules.test.ts (4 tests) 6928ms
+   ✓ A07 (a), rule 5: the AI cannot query ClickHouse (1)
+     ✓ a prompt injection runs no query beyond the fixed counting text and shows no other business's numbers 6309ms
+
+ Test Files  1 passed (1)
+      Tests  4 passed (4)
+   Start at  21:04:33
+   Duration  7.72s (tests 94%, import 4%, transform 1%)
+
+JSON report written to C:/Users/Jaith/Desktop/Lotus Interworks/Business_Dashboard/evidence/2026-12-12T15-28-05-124Z/33-a07.json
+
+# exit code 0 after 9 s

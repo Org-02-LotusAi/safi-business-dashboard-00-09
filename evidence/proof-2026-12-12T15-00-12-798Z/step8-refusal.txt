@@ -1,0 +1,7 @@
+user: dash_lotus_ai_works
+
+> SELECT count() AS n FROM biz_lotus_ai_works.events
+  OK: 889 rows (its own business is readable)
+
+> SELECT count() AS n FROM biz_harbour_kettles.events
+  REFUSED - code 497: dash_lotus_ai_works: Not enough privileges. To execute this query, it's necessary to have the grant SELECT for at least one column on biz_harbour_kettles.events.

@@ -1,0 +1,254 @@
+# live acceptance A17, A18
+# node node_modules/vitest/vitest.mjs run tests/acceptance/a17-a18.test.ts --reporter=default --reporter=json --outputFile.json=.\evidence\2026-12-12T15-28-05-124Z\12-a17-a18.json
+# started 2026-12-12T15:28:34.387Z
+
+
+ RUN  v5.1.2 C:/Users/Jaith/Desktop/Lotus Interworks/Business_Dashboard
+
+stderr | tests/acceptance/a17-a18.test.ts > A17 (part 2): businesses are separated > dash_lotus_ai_works reading biz_harbour_kettles.events is refused
+[2026-12-12T15:28:36.000Z][ERROR][@clickhouse/client][Connection] Query: HTTP request error. 
+Arguments: {
+  operation: 'Query',
+  connection_id: '0e48e498-f8f4-4728-9468-c3b221137211',
+  query_id: '2d0b5a76-2a99-4898-9321-4fdf02d093c9',
+  with_abort_signal: false,
+  session_id: undefined,
+  decompress_response: undefined,
+  clickhouse_settings: { default_format: 'JSONEachRow' }
+} 
+Caused by: ClickHouseError: dash_lotus_ai_works: Not enough privileges. To execute this query, it's necessary to have the grant SELECT for at least one column on biz_harbour_kettles.events.
+    at parseError (C:\Users\Jaith\Desktop\Lotus Interworks\Business_Dashboard\node_modules\@clickhouse\client\dist\common\error\error.js:203:20)
+    at ClientRequest.onResponse (C:\Users\Jaith\Desktop\Lotus Interworks\Business_Dashboard\node_modules\@clickhouse\client\dist\connection\socket_pool.js:254:91)
+    at process.processTicksAndRejections (node:internal/process/task_queues:103:5) {
+  code: '497',
+  type: 'ACCESS_DENIED'
+}
+
+stderr | tests/acceptance/a17-a18.test.ts > A17 (part 2): businesses are separated > every read user is refused every other business database
+[2026-12-12T15:28:36.018Z][ERROR][@clickhouse/client][Connection] Query: HTTP request error. 
+Arguments: {
+  operation: 'Query',
+  connection_id: 'e1b6ea8a-1323-4d96-b11f-d6c22d0e9ef3',
+  query_id: 'a505aaaa-1361-4fae-9354-b76bc54403e7',
+  with_abort_signal: false,
+  session_id: undefined,
+  decompress_response: undefined,
+  clickhouse_settings: { default_format: 'JSONEachRow' }
+} 
+Caused by: ClickHouseError: dash_lotus_ai_works: Not enough privileges. To execute this query, it's necessary to have the grant SELECT for at least one column on biz_harbour_kettles.events.
+    at parseError (C:\Users\Jaith\Desktop\Lotus Interworks\Business_Dashboard\node_modules\@clickhouse\client\dist\common\error\error.js:203:20)
+    at ClientRequest.onResponse (C:\Users\Jaith\Desktop\Lotus Interworks\Business_Dashboard\node_modules\@clickhouse\client\dist\connection\socket_pool.js:254:91)
+    at process.processTicksAndRejections (node:internal/process/task_queues:103:5) {
+  code: '497',
+  type: 'ACCESS_DENIED'
+}
+
+stderr | tests/acceptance/a17-a18.test.ts > A17 (part 2): businesses are separated > every read user is refused every other business database
+[2026-12-12T15:28:36.032Z][ERROR][@clickhouse/client][Connection] Query: HTTP request error. 
+Arguments: {
+  operation: 'Query',
+  connection_id: '1265a5d8-1665-4452-9204-ac174d157b03',
+  query_id: '1885500d-412e-4268-8874-23e533e0158e',
+  with_abort_signal: false,
+  session_id: undefined,
+  decompress_response: undefined,
+  clickhouse_settings: { default_format: 'JSONEachRow' }
+} 
+Caused by: ClickHouseError: dash_harbour_kettles: Not enough privileges. To execute this query, it's necessary to have the grant SELECT for at least one column on biz_lotus_ai_works.events.
+    at parseError (C:\Users\Jaith\Desktop\Lotus Interworks\Business_Dashboard\node_modules\@clickhouse\client\dist\common\error\error.js:203:20)
+    at ClientRequest.onResponse (C:\Users\Jaith\Desktop\Lotus Interworks\Business_Dashboard\node_modules\@clickhouse\client\dist\connection\socket_pool.js:254:91)
+    at process.processTicksAndRejections (node:internal/process/task_queues:103:5) {
+  code: '497',
+  type: 'ACCESS_DENIED'
+}
+
+stderr | tests/acceptance/a17-a18.test.ts > A18: read users cannot change anything > dash_lotus_ai_works is refused INSERT on biz_lotus_ai_works
+[2026-12-12T15:28:36.072Z][ERROR][@clickhouse/client][Connection] Command: HTTP request error. 
+Arguments: {
+  operation: 'Command',
+  connection_id: 'dd96a2c3-aaa5-4e24-963a-7f0c5fd8c5d1',
+  query_id: 'fcac85ba-3254-4016-b567-d6dd73b28dda',
+  with_abort_signal: false,
+  session_id: undefined,
+  clickhouse_settings: {}
+} 
+Caused by: ClickHouseError: dash_lotus_ai_works: Not enough privileges. To execute this query, it's necessary to have the grant INSERT(event_guid, time, service, name, outcome, data) ON biz_lotus_ai_works.events.
+    at parseError (C:\Users\Jaith\Desktop\Lotus Interworks\Business_Dashboard\node_modules\@clickhouse\client\dist\common\error\error.js:203:20)
+    at ClientRequest.onResponse (C:\Users\Jaith\Desktop\Lotus Interworks\Business_Dashboard\node_modules\@clickhouse\client\dist\connection\socket_pool.js:254:91)
+    at process.processTicksAndRejections (node:internal/process/task_queues:103:5) {
+  code: '497',
+  type: 'ACCESS_DENIED'
+}
+
+stderr | tests/acceptance/a17-a18.test.ts > A18: read users cannot change anything > dash_lotus_ai_works is refused ALTER UPDATE on biz_lotus_ai_works
+[2026-12-12T15:28:36.100Z][ERROR][@clickhouse/client][Connection] Command: HTTP request error. 
+Arguments: {
+  operation: 'Command',
+  connection_id: '16670331-edb8-43a2-b785-ff64e97180da',
+  query_id: 'bb005662-3579-456d-a1a9-51fa6e8883ad',
+  with_abort_signal: false,
+  session_id: undefined,
+  clickhouse_settings: {}
+} 
+Caused by: ClickHouseError: dash_lotus_ai_works: Not enough privileges. To execute this query, it's necessary to have the grant ALTER UPDATE(data) ON biz_lotus_ai_works.events.
+    at parseError (C:\Users\Jaith\Desktop\Lotus Interworks\Business_Dashboard\node_modules\@clickhouse\client\dist\common\error\error.js:203:20)
+    at ClientRequest.onResponse (C:\Users\Jaith\Desktop\Lotus Interworks\Business_Dashboard\node_modules\@clickhouse\client\dist\connection\socket_pool.js:254:91)
+    at process.processTicksAndRejections (node:internal/process/task_queues:103:5) {
+  code: '497',
+  type: 'ACCESS_DENIED'
+}
+
+stderr | tests/acceptance/a17-a18.test.ts > A18: read users cannot change anything > dash_lotus_ai_works is refused ALTER DELETE on biz_lotus_ai_works
+[2026-12-12T15:28:36.114Z][ERROR][@clickhouse/client][Connection] Command: HTTP request error. 
+Arguments: {
+  operation: 'Command',
+  connection_id: '09f0f4e2-7742-4d06-9509-33f733a3962f',
+  query_id: '31b07622-f687-40c5-b717-54d62ac83539',
+  with_abort_signal: false,
+  session_id: undefined,
+  clickhouse_settings: {}
+} 
+Caused by: ClickHouseError: dash_lotus_ai_works: Not enough privileges. To execute this query, it's necessary to have the grant ALTER DELETE ON biz_lotus_ai_works.events.
+    at parseError (C:\Users\Jaith\Desktop\Lotus Interworks\Business_Dashboard\node_modules\@clickhouse\client\dist\common\error\error.js:203:20)
+    at ClientRequest.onResponse (C:\Users\Jaith\Desktop\Lotus Interworks\Business_Dashboard\node_modules\@clickhouse\client\dist\connection\socket_pool.js:254:91)
+    at process.processTicksAndRejections (node:internal/process/task_queues:103:5) {
+  code: '497',
+  type: 'ACCESS_DENIED'
+}
+
+stderr | tests/acceptance/a17-a18.test.ts > A18: read users cannot change anything > dash_lotus_ai_works is refused DROP on biz_lotus_ai_works
+[2026-12-12T15:28:36.142Z][ERROR][@clickhouse/client][Connection] Command: HTTP request error. 
+Arguments: {
+  operation: 'Command',
+  connection_id: 'bcdc5ea0-fdbf-472c-b4ae-3545b5b8f7aa',
+  query_id: '29175f04-e930-4d7c-8523-7c695a6c20ca',
+  with_abort_signal: false,
+  session_id: undefined,
+  clickhouse_settings: {}
+} 
+Caused by: ClickHouseError: dash_lotus_ai_works: Not enough privileges. To execute this query, it's necessary to have the grant DROP TABLE ON biz_lotus_ai_works.events.
+    at parseError (C:\Users\Jaith\Desktop\Lotus Interworks\Business_Dashboard\node_modules\@clickhouse\client\dist\common\error\error.js:203:20)
+    at ClientRequest.onResponse (C:\Users\Jaith\Desktop\Lotus Interworks\Business_Dashboard\node_modules\@clickhouse\client\dist\connection\socket_pool.js:254:91)
+    at process.processTicksAndRejections (node:internal/process/task_queues:103:5) {
+  code: '497',
+  type: 'ACCESS_DENIED'
+}
+
+stderr | tests/acceptance/a17-a18.test.ts > A18: read users cannot change anything > dash_lotus_ai_works is refused TRUNCATE on biz_lotus_ai_works
+[2026-12-12T15:28:36.157Z][ERROR][@clickhouse/client][Connection] Command: HTTP request error. 
+Arguments: {
+  operation: 'Command',
+  connection_id: '7434d1d6-05b9-4ac0-af35-2e58b8e816c2',
+  query_id: '293a6383-7316-4df7-9cca-33347745fcab',
+  with_abort_signal: false,
+  session_id: undefined,
+  clickhouse_settings: {}
+} 
+Caused by: ClickHouseError: dash_lotus_ai_works: Not enough privileges. To execute this query, it's necessary to have the grant TRUNCATE ON biz_lotus_ai_works.events.
+    at parseError (C:\Users\Jaith\Desktop\Lotus Interworks\Business_Dashboard\node_modules\@clickhouse\client\dist\common\error\error.js:203:20)
+    at ClientRequest.onResponse (C:\Users\Jaith\Desktop\Lotus Interworks\Business_Dashboard\node_modules\@clickhouse\client\dist\connection\socket_pool.js:254:91)
+    at process.processTicksAndRejections (node:internal/process/task_queues:103:5) {
+  code: '497',
+  type: 'ACCESS_DENIED'
+}
+
+stderr | tests/acceptance/a17-a18.test.ts > A18: read users cannot change anything > dash_harbour_kettles is refused INSERT on biz_harbour_kettles
+[2026-12-12T15:28:36.184Z][ERROR][@clickhouse/client][Connection] Command: HTTP request error. 
+Arguments: {
+  operation: 'Command',
+  connection_id: '4ec28813-f5a2-434b-9a1b-ffabefdc1ed1',
+  query_id: '96f6d3bb-92ec-4e3c-8380-7cfcdbccd456',
+  with_abort_signal: false,
+  session_id: undefined,
+  clickhouse_settings: {}
+} 
+Caused by: ClickHouseError: dash_harbour_kettles: Not enough privileges. To execute this query, it's necessary to have the grant INSERT(event_guid, time, service, name, outcome, data) ON biz_harbour_kettles.events.
+    at parseError (C:\Users\Jaith\Desktop\Lotus Interworks\Business_Dashboard\node_modules\@clickhouse\client\dist\common\error\error.js:203:20)
+    at ClientRequest.onResponse (C:\Users\Jaith\Desktop\Lotus Interworks\Business_Dashboard\node_modules\@clickhouse\client\dist\connection\socket_pool.js:254:91)
+    at process.processTicksAndRejections (node:internal/process/task_queues:103:5) {
+  code: '497',
+  type: 'ACCESS_DENIED'
+}
+
+stderr | tests/acceptance/a17-a18.test.ts > A18: read users cannot change anything > dash_harbour_kettles is refused ALTER UPDATE on biz_harbour_kettles
+[2026-12-12T15:28:36.213Z][ERROR][@clickhouse/client][Connection] Command: HTTP request error. 
+Arguments: {
+  operation: 'Command',
+  connection_id: 'ab4b0753-5ab9-46cc-87f4-c5086231c498',
+  query_id: 'd70a9c19-8632-4dcc-9d5d-6b4bf65a0105',
+  with_abort_signal: false,
+  session_id: undefined,
+  clickhouse_settings: {}
+} 
+Caused by: ClickHouseError: dash_harbour_kettles: Not enough privileges. To execute this query, it's necessary to have the grant ALTER UPDATE(data) ON biz_harbour_kettles.events.
+    at parseError (C:\Users\Jaith\Desktop\Lotus Interworks\Business_Dashboard\node_modules\@clickhouse\client\dist\common\error\error.js:203:20)
+    at ClientRequest.onResponse (C:\Users\Jaith\Desktop\Lotus Interworks\Business_Dashboard\node_modules\@clickhouse\client\dist\connection\socket_pool.js:254:91)
+    at process.processTicksAndRejections (node:internal/process/task_queues:103:5) {
+  code: '497',
+  type: 'ACCESS_DENIED'
+}
+
+stderr | tests/acceptance/a17-a18.test.ts > A18: read users cannot change anything > dash_harbour_kettles is refused ALTER DELETE on biz_harbour_kettles
+[2026-12-12T15:28:36.229Z][ERROR][@clickhouse/client][Connection] Command: HTTP request error. 
+Arguments: {
+  operation: 'Command',
+  connection_id: 'd588052b-c614-4dcd-a410-b81d0ea8995c',
+  query_id: '6b9fad74-725e-40cb-a4f7-7291031d74f7',
+  with_abort_signal: false,
+  session_id: undefined,
+  clickhouse_settings: {}
+} 
+Caused by: ClickHouseError: dash_harbour_kettles: Not enough privileges. To execute this query, it's necessary to have the grant ALTER DELETE ON biz_harbour_kettles.events.
+    at parseError (C:\Users\Jaith\Desktop\Lotus Interworks\Business_Dashboard\node_modules\@clickhouse\client\dist\common\error\error.js:203:20)
+    at ClientRequest.onResponse (C:\Users\Jaith\Desktop\Lotus Interworks\Business_Dashboard\node_modules\@clickhouse\client\dist\connection\socket_pool.js:254:91)
+    at process.processTicksAndRejections (node:internal/process/task_queues:103:5) {
+  code: '497',
+  type: 'ACCESS_DENIED'
+}
+
+stderr | tests/acceptance/a17-a18.test.ts > A18: read users cannot change anything > dash_harbour_kettles is refused DROP on biz_harbour_kettles
+[2026-12-12T15:28:36.245Z][ERROR][@clickhouse/client][Connection] Command: HTTP request error. 
+Arguments: {
+  operation: 'Command',
+  connection_id: '74b1b151-8331-4bc9-a9b1-9ba915e6a114',
+  query_id: 'a4cc755c-426c-488f-86ba-41dcb55e4412',
+  with_abort_signal: false,
+  session_id: undefined,
+  clickhouse_settings: {}
+} 
+Caused by: ClickHouseError: dash_harbour_kettles: Not enough privileges. To execute this query, it's necessary to have the grant DROP TABLE ON biz_harbour_kettles.events.
+    at parseError (C:\Users\Jaith\Desktop\Lotus Interworks\Business_Dashboard\node_modules\@clickhouse\client\dist\common\error\error.js:203:20)
+    at ClientRequest.onResponse (C:\Users\Jaith\Desktop\Lotus Interworks\Business_Dashboard\node_modules\@clickhouse\client\dist\connection\socket_pool.js:254:91)
+    at process.processTicksAndRejections (node:internal/process/task_queues:103:5) {
+  code: '497',
+  type: 'ACCESS_DENIED'
+}
+
+stderr | tests/acceptance/a17-a18.test.ts > A18: read users cannot change anything > dash_harbour_kettles is refused TRUNCATE on biz_harbour_kettles
+[2026-12-12T15:28:36.257Z][ERROR][@clickhouse/client][Connection] Command: HTTP request error. 
+Arguments: {
+  operation: 'Command',
+  connection_id: '71467598-fd85-457c-9f45-f25e14ede67f',
+  query_id: '9fbd4288-3e75-4317-8a62-0b3c6e956528',
+  with_abort_signal: false,
+  session_id: undefined,
+  clickhouse_settings: {}
+} 
+Caused by: ClickHouseError: dash_harbour_kettles: Not enough privileges. To execute this query, it's necessary to have the grant TRUNCATE ON biz_harbour_kettles.events.
+    at parseError (C:\Users\Jaith\Desktop\Lotus Interworks\Business_Dashboard\node_modules\@clickhouse\client\dist\common\error\error.js:203:20)
+    at ClientRequest.onResponse (C:\Users\Jaith\Desktop\Lotus Interworks\Business_Dashboard\node_modules\@clickhouse\client\dist\connection\socket_pool.js:254:91)
+    at process.processTicksAndRejections (node:internal/process/task_queues:103:5) {
+  code: '497',
+  type: 'ACCESS_DENIED'
+}
+
+ ✓ tests/acceptance/a17-a18.test.ts (13 tests) 401ms
+
+ Test Files  1 passed (1)
+      Tests  13 passed (13)
+   Start at  20:58:35
+   Duration  1.03s (tests 67%, import 21%, transform 9%, worker 2%)
+
+JSON report written to C:/Users/Jaith/Desktop/Lotus Interworks/Business_Dashboard/evidence/2026-12-12T15-28-05-124Z/12-a17-a18.json
+
+# exit code 0 after 2 s

@@ -1,0 +1,48 @@
+# live acceptance A12 (page)
+# node node_modules/vitest/vitest.mjs run tests/acceptance/a12-refresh-page.test.ts --reporter=default --reporter=json --outputFile.json=.\evidence\2026-12-12T15-28-05-124Z\14-a12-refresh-page.json
+# started 2026-12-12T15:28:52.358Z
+
+
+ RUN  v5.1.2 C:/Users/Jaith/Desktop/Lotus Interworks/Business_Dashboard
+
+stdout | tests/acceptance/a12-refresh-page.test.ts
+[A12 +0.6s] created dashboard 01a26adf-1bbe-7000-af6a-a03acabd0d97; its page is being built
+
+stdout | tests/acceptance/a12-refresh-page.test.ts
+[A12 +0.7s] page build started {"slug":"01a26adf-1b6f-7000-87a8-84c8b854a27d"}
+
+stdout | tests/acceptance/a12-refresh-page.test.ts > A12 It changes > one new lead.added: within refresh_seconds Enquiries rises by one in get_figures and in the served page
+[A12 +147.1s] page build finished {"slug":"01a26adf-1b6f-7000-87a8-84c8b854a27d","ms":146369}
+
+stdout | tests/acceptance/a12-refresh-page.test.ts > A12 It changes > one new lead.added: within refresh_seconds Enquiries rises by one in get_figures and in the served page
+[A12 +151.2s] page site is ready
+
+stdout | tests/acceptance/a12-refresh-page.test.ts > A12 It changes > one new lead.added: within refresh_seconds Enquiries rises by one in get_figures and in the served page
+[A12 +158.1s] refresh_dashboard took 6823 ms
+
+stdout | tests/acceptance/a12-refresh-page.test.ts > A12 It changes > one new lead.added: within refresh_seconds Enquiries rises by one in get_figures and in the served page
+[A12 +167.5s] before: get_figures 3, page 3
+
+stdout | tests/acceptance/a12-refresh-page.test.ts > A12 It changes > one new lead.added: within refresh_seconds Enquiries rises by one in get_figures and in the served page
+[A12 +167.5s] one lead.added written
+
+stdout | tests/acceptance/a12-refresh-page.test.ts > A12 It changes > one new lead.added: within refresh_seconds Enquiries rises by one in get_figures and in the served page
+[A12 +167.6s] get_figures shows 4 after 87 ms
+
+stdout | tests/acceptance/a12-refresh-page.test.ts > A12 It changes > one new lead.added: within refresh_seconds Enquiries rises by one in get_figures and in the served page
+[A12 +204.0s] last_refreshed_at changed; page shows 4
+[A12 +204.0s] page shows 4: data refreshed 33470 ms after the event, drawn 36534 ms after it
+[A12 +204.0s] external hosts the page loaded from: extensions.duckdb.org
+
+ ✓ tests/acceptance/a12-refresh-page.test.ts (1 test) 204168ms
+   ✓ A12 It changes (1)
+     ✓ one new lead.added: within refresh_seconds Enquiries rises by one in get_figures and in the served page 203103ms
+
+ Test Files  1 passed (1)
+      Tests  1 passed (1)
+   Start at  20:58:53
+   Duration  206.60s (tests 99%, import 1%)
+
+JSON report written to C:/Users/Jaith/Desktop/Lotus Interworks/Business_Dashboard/evidence/2026-12-12T15-28-05-124Z/14-a12-refresh-page.json
+
+# exit code 0 after 208 s

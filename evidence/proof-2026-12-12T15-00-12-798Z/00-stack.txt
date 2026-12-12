@@ -1,0 +1,4 @@
+clickhouse: up
+supabase: up
+litellm: up
+node v22.24.0

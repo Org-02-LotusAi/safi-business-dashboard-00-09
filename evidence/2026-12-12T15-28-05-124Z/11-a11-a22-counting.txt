@@ -1,0 +1,17 @@
+# live acceptance A11, A13, A14, A19, A22
+# node node_modules/vitest/vitest.mjs run tests/acceptance/a11-a22-counting.test.ts --reporter=default --reporter=json --outputFile.json=.\evidence\2026-12-12T15-28-05-124Z\11-a11-a22-counting.json
+# started 2026-12-12T15:28:30.766Z
+
+
+ RUN  v5.1.2 C:/Users/Jaith/Desktop/Lotus Interworks/Business_Dashboard
+
+ ✓ tests/acceptance/a11-a22-counting.test.ts (13 tests) 1557ms
+
+ Test Files  1 passed (1)
+      Tests  13 passed (13)
+   Start at  20:58:31
+   Duration  2.65s (tests 70%, import 25%, transform 5%, worker 1%)
+
+JSON report written to C:/Users/Jaith/Desktop/Lotus Interworks/Business_Dashboard/evidence/2026-12-12T15-28-05-124Z/11-a11-a22-counting.json
+
+# exit code 0 after 4 s

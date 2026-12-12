@@ -1,0 +1,24 @@
+# unit tests (packages)
+# node node_modules/vitest/vitest.mjs run packages --reporter=default --reporter=json --outputFile.json=.\evidence\2026-12-12T15-28-05-124Z\04-unit.json
+# started 2026-12-12T15:28:18.510Z
+
+
+ RUN  v5.1.2 C:/Users/Jaith/Desktop/Lotus Interworks/Business_Dashboard
+
+ ✓ packages/service/test/core.test.ts (34 tests) 298ms
+ ✓ packages/service/test/app.test.ts (5 tests) 22ms
+ ✓ packages/service/test/ask.test.ts (11 tests) 356ms
+ ✓ packages/gateway-standin/test/standin.test.ts (28 tests) 867ms
+ ✓ packages/gateway-standin/test/live.test.ts (4 tests) 1030ms
+ ✓ packages/service/test/pages.test.ts (30 tests) 2105ms
+   ✓ refresh cycle (5)
+     ✓ builds a wanted page once in pages-base, serves no build data, and syncs refreshed data while a build is still running 449ms
+
+ Test Files  6 passed (6)
+      Tests  112 passed (112)
+   Start at  20:58:19
+   Duration  4.19s (import 59%, tests 36%, transform 4%, worker 1%)
+
+JSON report written to C:/Users/Jaith/Desktop/Lotus Interworks/Business_Dashboard/evidence/2026-12-12T15-28-05-124Z/04-unit.json
+
+# exit code 0 after 5 s

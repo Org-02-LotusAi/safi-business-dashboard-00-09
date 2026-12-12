@@ -1,0 +1,23 @@
+# live acceptance A02 (API), A15, A16 (model)
+# node node_modules/vitest/vitest.mjs run tests/acceptance/a02-a15-a16-ask.test.ts --reporter=default --reporter=json --outputFile.json=.\evidence\2026-12-12T15-28-05-124Z\13-a02-a15-a16-ask.json
+# started 2026-12-12T15:28:36.341Z
+
+
+ RUN  v5.1.2 C:/Users/Jaith/Desktop/Lotus Interworks/Business_Dashboard
+
+ ✓ tests/acceptance/a02-a15-a16-ask.test.ts (4 tests) 13399ms
+   ✓ A15: a question gets a chart whose numbers equal get_figures (1)
+     ✓ both weeks are in the OpenUI block and every value equals the stored count, this week included 3695ms
+   ✓ A16: a question the dashboard cannot answer is refused and runs no query (1)
+     ✓ the answer says so, the marker is not shown, no get_figures call, question.refused written, the read user ran no SELECT 1792ms
+   ✓ A02 (API level): a dashboard is made by conversation alone (1)
+     ✓ pasting the Template in the setup conversation yields the address and GUID, and the Gateway holds the Instance 6704ms
+
+ Test Files  1 passed (1)
+      Tests  4 passed (4)
+   Start at  20:58:37
+   Duration  15.06s (tests 91%, import 7%, transform 2%)
+
+JSON report written to C:/Users/Jaith/Desktop/Lotus Interworks/Business_Dashboard/evidence/2026-12-12T15-28-05-124Z/13-a02-a15-a16-ask.json
+
+# exit code 0 after 16 s

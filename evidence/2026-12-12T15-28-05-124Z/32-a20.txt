@@ -1,0 +1,20 @@
+# live acceptance A20 (second Template, built page)
+# node node_modules/vitest/vitest.mjs run tests/acceptance/a20-second-template.test.ts --reporter=default --reporter=json --outputFile.json=.\evidence\2026-12-12T15-28-05-124Z\32-a20.json
+# started 2026-12-12T15:32:22.981Z
+
+
+ RUN  v5.1.2 C:/Users/Jaith/Desktop/Lotus Interworks/Business_Dashboard
+
+ ✓ tests/acceptance/a20-second-template.test.ts (3 tests) 126672ms
+   ✓ A20: a second Template is drawn by the unchanged Service (3)
+     ✓ is registered through the Gateway and made into a dashboard by the running Service, with Harbour numbers from get_figures 566ms
+     ✓ its built page shows the 4 figures in rows [[a,b],[c],[d]] with the Harbour numbers 125399ms
+
+ Test Files  1 passed (1)
+      Tests  3 passed (3)
+   Start at  21:02:24
+   Duration  128.38s (tests 99%, import 1%)
+
+JSON report written to C:/Users/Jaith/Desktop/Lotus Interworks/Business_Dashboard/evidence/2026-12-12T15-28-05-124Z/32-a20.json
+
+# exit code 0 after 129 s

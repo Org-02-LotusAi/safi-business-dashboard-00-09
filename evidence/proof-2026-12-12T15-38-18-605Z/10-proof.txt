@@ -1,0 +1,33 @@
+# the proof (Playwright, video on)
+# started 2026-12-12T15:39:10.140Z
+
+
+Running 1 test using 1 worker
+
+(node:6928) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+(Use `node --trace-warnings ...` to show where the warning was created)
+[proof] step 1 PASS (15 s): Run the sample script and keep the table of numbers it prints
+[proof] step 2 PASS (15 s): Sign in, give the conversation the Lotus Template, ask it to register it and create the dashboard
+[proof] step 3 PASS (138 s): Open the dashboard: six figures, by week, match the table
+[proof] step 4 PASS (46 s): Write one new lead.added event: within a minute Enquiries rises by one
+[proof] step 5 PASS (12 s): Ask "How did this week compare with last?": the answer has a chart
+[proof] step 6 PASS (8 s): Ask for revenue: the answer says the dashboard does not hold it
+[proof] step 7 PASS (196 s): Create a dashboard for the second business (harbour-kettles) from the same Template: it shows that business
+[2026-12-12T15:46:23.784Z][ERROR][@clickhouse/client][Connection] Query: HTTP request error. 
+Arguments: {
+  operation: 'Query',
+  connection_id: '1f8bced2-2213-4ba8-b689-a8231fc625be',
+  query_id: '305b8b7b-0f02-4803-a53f-f1f015e8bb2c',
+  with_abort_signal: false,
+  session_id: undefined,
+  decompress_response: undefined,
+  clickhouse_settings: { default_format: 'JSONEachRow' }
+} 
+Caused by: ClickHouseError: dash_lotus_ai_works: Not enough privileges. To execute this query, it's necessary to have the grant SELECT for at least one column on biz_harbour_kettles.events.
+    at parseError (C:\Users\Jaith\Desktop\Lotus Interworks\Business_Dashboard\node_modules\@clickhouse\client\src\common\error\error.ts:219:14)
+    at ClientRequest.onResponse (C:\Users\Jaith\Desktop\Lotus Interworks\Business_Dashboard\node_modules\@clickhouse\client\src\connection\socket_pool.ts:348:25)
+    at processTicksAndRejections (node:internal/process/task_queues:103:5) {
+  code: '497',
+  type: 'ACCESS_DENIED'
+}
+[proof] step 8 PASS (12 s): Show that the first dashboard's ClickHouse user cannot read the second business's database

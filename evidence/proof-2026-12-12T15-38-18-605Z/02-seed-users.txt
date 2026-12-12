@@ -1,0 +1,7 @@
+# seed the test users
+# started 2026-12-12T15:38:39.005Z
+
+created ef4c83c5-ea51-4707-99b5-d7d31d0f8bae tester@lotus.test
+created 22fad02e-82f2-4d53-995b-ca47350c7cde second@lotus.test
+
+# exit code 0

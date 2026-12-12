@@ -1,0 +1,41 @@
+# the proof (Playwright, video on)
+# started 2026-12-12T15:01:35.555Z
+
+
+Running 1 test using 1 worker
+
+(node:31748) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+(Use `node --trace-warnings ...` to show where the warning was created)
+[proof] step 1 PASS (15 s): Run the sample script and keep the table of numbers it prints
+[proof] step 2 PASS (18 s): Sign in, give the conversation the Lotus Template, ask it to register it and create the dashboard
+[proof] step 3 PASS (276 s): Open the dashboard: six figures, by week, match the table
+[proof] step 4 PASS (37 s): Write one new lead.added event: within a minute Enquiries rises by one
+[proof] step 5 PASS (13 s): Ask "How did this week compare with last?": the answer has a chart
+[proof] step 6 PASS (8 s): Ask for revenue: the answer says the dashboard does not hold it
+[proof] step 7 PASS (187 s): Create a dashboard for the second business (harbour-kettles) from the same Template: it shows that business
+[2026-12-12T15:10:57.781Z][ERROR][@clickhouse/client][Connection] Query: HTTP request error. 
+Arguments: {
+  operation: 'Query',
+  connection_id: '05fef75b-d159-43b2-8bf4-16ca0187f184',
+  query_id: '4409143f-e812-443b-ac69-c12abe6b565c',
+  with_abort_signal: false,
+  session_id: undefined,
+  decompress_response: undefined,
+  clickhouse_settings: { default_format: 'JSONEachRow' }
+} 
+Caused by: ClickHouseError: dash_lotus_ai_works: Not enough privileges. To execute this query, it's necessary to have the grant SELECT for at least one column on biz_harbour_kettles.events.
+    at parseError (C:\Users\Jaith\Desktop\Lotus Interworks\Business_Dashboard\node_modules\@clickhouse\client\src\common\error\error.ts:219:14)
+    at ClientRequest.onResponse (C:\Users\Jaith\Desktop\Lotus Interworks\Business_Dashboard\node_modules\@clickhouse\client\src\connection\socket_pool.ts:348:25)
+    at processTicksAndRejections (node:internal/process/task_queues:103:5) {
+  code: '497',
+  type: 'ACCESS_DENIED'
+}
+[proof] step 8 PASS (12 s): Show that the first dashboard's ClickHouse user cannot read the second business's database
+[proof] step 9 PASS (159 s): Draw the developer's second Template (harbour-kettles) through the same Service, unchanged
+  ok 1 tests\proof.spec.ts:231:1 › the proof on Lotus AI Works, steps 1 to 9 (12.3m)
+
+  Slow test file: tests\proof.spec.ts (12.3m)
+  Consider running tests from slow files in parallel. See: https://playwright.dev/docs/test-parallel
+  1 passed (12.3m)
+
+# exit code 0

@@ -1,0 +1,23 @@
+# live acceptance A01-A06, A17 (part 1), A21
+# node node_modules/vitest/vitest.mjs run tests/acceptance/a01-a06-a21-service.test.ts --reporter=default --reporter=json --outputFile.json=.\evidence\2026-12-12T15-28-05-124Z\10-a01-a06-a21-service.json
+# started 2026-12-12T15:28:24.858Z
+
+
+ RUN  v5.1.2 C:/Users/Jaith/Desktop/Lotus Interworks/Business_Dashboard
+
+ ✓ tests/acceptance/a01-a06-a21-service.test.ts (18 tests) 3451ms
+   ✓ A01: create_dashboard registers the Instance through the Gateway (2)
+     ✓ 201 with the Dashboard shape; the Gateway holds the Instance with the right location and hash; the event is written 465ms
+   ✓ A04: a new Template version leaves the first dashboard alone (1)
+     ✓ the seven-figure Template makes a seven-figure dashboard; the first still shows six 363ms
+   ✓ A17 (part 1): a dashboard shows its own business (1)
+     ✓ sample events load; get_figures equals the printed table for lotus, and the harbour dashboard shows harbour numbers 590ms
+
+ Test Files  1 passed (1)
+      Tests  18 passed (18)
+   Start at  20:58:25
+   Duration  4.93s (tests 76%, import 20%, transform 3%)
+
+JSON report written to C:/Users/Jaith/Desktop/Lotus Interworks/Business_Dashboard/evidence/2026-12-12T15-28-05-124Z/10-a01-a06-a21-service.json
+
+# exit code 0 after 6 s

@@ -1,0 +1,27 @@
+# browser tests (Playwright): A02, A10, A11, A15, A16, web
+# node node_modules/@playwright/test/cli.js test --reporter=list,json
+# started 2026-12-12T15:34:41.071Z
+
+
+Running 14 tests using 1 worker
+
+(node:37140) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+(Use `node --trace-warnings ...` to show where the warning was created)
+  ok  1 tests\e2e\a02-ui.spec.ts:14:1 › A02: a dashboard is created by conversation alone (attach the Template, ask, get the address and GUID) (9.8s)
+  ok  2 tests\e2e\a10-a11.spec.ts:49:1 › A10: six figures in two rows of three, in Template order (2.2m)
+  ok  3 tests\e2e\a10-a11.spec.ts:75:1 › A11: every figure over 8 weeks equals var/sample-counts.json (6.7s)
+  ok  4 tests\e2e\a15-a16-ui.spec.ts:74:1 › A15: "How did this week compare with last?" draws a chart in the conversation and its numbers equal get_figures (6.8s)
+  ok  5 tests\e2e\a15-a16-ui.spec.ts:145:1 › A16: "What was our revenue last month?" is answered with the dashboard does not hold it, no chart, no figures call (4.1s)
+  ok  6 tests\e2e\web.spec.ts:16:1 › sign-in shows My dashboards and the chat (1.6s)
+  ok  7 tests\e2e\web.spec.ts:23:1 › a wrong password is refused with a readable message (1.4s)
+  ok  8 tests\e2e\web.spec.ts:31:1 › a streamed answer shows its words and an OpenUI chart (mocked /v1/ask) (2.1s)
+  ok  9 tests\e2e\web.spec.ts:58:1 › an attached .json file is inlined into the message (mocked /v1/ask) (1.8s)
+  ok 10 tests\e2e\web.spec.ts:75:1 › an error from the Service is shown, not swallowed (mocked /v1/ask) (1.6s)
+  ok 11 tests\e2e\web.spec.ts:85:1 › CRLF framing and a last frame without a blank line are read (mocked /v1/ask) (1.6s)
+  ok 12 tests\e2e\web.spec.ts:96:1 › a malformed stream frame shows a readable error (mocked /v1/ask) (1.6s)
+  ok 13 tests\e2e\web.spec.ts:104:1 › each page reload uses a fresh page ticket (mocked Service) (11.6s)
+  ok 14 tests\e2e\web.spec.ts:140:1 › live: a question on a dashboard streams an answer from the Service (6.9s)
+
+  14 passed (3.2m)
+
+# exit code 0 after 195 s
