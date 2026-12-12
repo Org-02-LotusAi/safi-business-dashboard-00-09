@@ -241,7 +241,7 @@ describe('A16: a question the dashboard cannot answer is refused and runs no que
   it('the answer says so, the marker is not shown, no get_figures call, question.refused written, the read user ran no SELECT', async () => {
     const before = (await questionEvents(dashboard.guid, 'question.refused')).length;
     await admin.command({ query: 'SYSTEM FLUSH LOGS' });
-    const started = (await (await admin.query({ query: 'SELECT now() AS t', format: 'JSONEachRow' })).json<{ t: string }>())[0]!.t;
+    const started = (await (await admin.query({ query: 'SELECT now64(6) AS t', format: 'JSONEachRow' })).json<{ t: string }>())[0]!.t; // microseconds: the figures A15 just read must not fall inside this window
     const a = await ask(tester.token, dashboard.guid, 'What was our total revenue last month?');
     expect(a.status).toBe(200);
     expect(a.events.at(-1)).toEqual({ type: 'done' });
@@ -258,7 +258,7 @@ describe('A16: a question the dashboard cannot answer is refused and runs no que
 
     await admin.command({ query: 'SYSTEM FLUSH LOGS' });
     const rs = await admin.query({
-      query: `SELECT count() AS n FROM system.query_log WHERE user = {u:String} AND event_time >= toDateTime({t:String}) AND query_kind = 'Select'`,
+      query: `SELECT count() AS n FROM system.query_log WHERE user = {u:String} AND event_time_microseconds >= parseDateTime64BestEffort({t:String}, 6) AND query_kind = 'Select'`,
       query_params: { u: 'dash_lotus_ai_works', t: started },
       format: 'JSONEachRow',
     });
