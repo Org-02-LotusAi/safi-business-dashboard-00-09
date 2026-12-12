@@ -19,7 +19,8 @@
     "bootstrap": "node --env-file=.env infra/clickhouse/bootstrap.ts",
     "gateway:standin": "node --env-file=.env packages/gateway-standin/src/main.ts",
     "sample-events": "node --env-file=.env scripts/sample-events.ts",
-    "seed-users":"node --env-file=.env scripts/seed-users.ts"
+    "seed-users": "node --env-file=.env scripts/seed-users.ts",
+    "service": "node --env-file=.env packages/service/src/main.ts"
   },
   "devDependencies": {
     "@apidevtools/swagger-parser": "13.1.0",

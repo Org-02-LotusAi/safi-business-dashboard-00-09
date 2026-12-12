@@ -1,0 +1,82 @@
+// Copyright 2026 Lotus AI Works LLC. Proprietary and confidential.
+// The dashboard list in Supabase (docs/plan.md D5). Dashboard rows are always read and written through a client that carries the
+// caller's own access token, so row-level security decides who sees what (owner only). Part B adds the service-role client
+// (dashboard_refresh writes, the timer's read of every dashboard) beside forCaller().
+import { createClient, type SupabaseClient } from '@supabase/supabase-js';
+
+export interface DashboardRow {
+  instance_guid: string;
+  owner_id: string;
+  template_guid: string;
+  business: string;
+  slug: string;
+  name: string;
+  location: string;
+  refresh_seconds: number;
+  created_at: string;
+}
+
+export type NewDashboardRow = Omit<DashboardRow, 'owner_id' | 'created_at'>;
+
+const COLUMNS = 'instance_guid, owner_id, template_guid, business, slug, name, location, refresh_seconds, created_at';
+
+/** Supabase failed in a way that is not "no such row". */
+export class StoreError extends Error {
+  constructor(what: string, code?: string) {
+    super(`store: ${what}${code ? ` (${code})` : ''}`);
+    this.name = 'StoreError';
+  }
+}
+
+/** Dashboards as one signed-in caller may see them. */
+export interface CallerDashboards {
+  /** Insert the row (owner_id is set by Postgres from the token). Returns the row and whether it is new (false: it already existed). */
+  insertOrGet(row: NewDashboardRow): Promise<{ row: DashboardRow; created: boolean }>;
+  /** The caller's own dashboard, or null (a row the caller does not own is invisible, so null as well). */
+  get(instanceGuid: string): Promise<DashboardRow | null>;
+  /** When the dashboard's figures were last worked out, or null if never. */
+  lastRefreshedAt(instanceGuid: string): Promise<string | null>;
+}
+
+export interface DashboardStore {
+  forCaller(token: string): CallerDashboards;
+}
+
+export class SupabaseDashboardStore implements DashboardStore {
+  readonly #url: string;
+  readonly #anonKey: string;
+  constructor(url: string, anonKey: string) {
+    this.#url = url;
+    this.#anonKey = anonKey;
+  }
+
+  forCaller(token: string): CallerDashboards {
+    const sb: SupabaseClient = createClient(this.#url, this.#anonKey, {
+      auth: { persistSession: false, autoRefreshToken: false, detectSessionInUrl: false },
+      global: { headers: { Authorization: `Bearer ${token}` } },
+    });
+    const get = async (guid: string): Promise<DashboardRow | null> => {
+      const { data, error } = await sb.from('dashboards').select(COLUMNS).eq('instance_guid', guid).maybeSingle();
+      if (error) throw new StoreError('reading a dashboard failed', error.code);
+      return (data as DashboardRow | null) ?? null;
+    };
+    return {
+      get,
+      async insertOrGet(row) {
+        const { data, error } = await sb.from('dashboards').insert(row).select(COLUMNS).single();
+        if (!error) return { row: data as DashboardRow, created: true };
+        if (error.code === '23505') {
+          // Already there (a repeat, or a concurrent identical request): the caller's existing row is the answer.
+          const existing = await get(row.instance_guid);
+          if (existing) return { row: existing, created: false };
+        }
+        throw new StoreError('saving a dashboard failed', error.code);
+      },
+      async lastRefreshedAt(guid) {
+        const { data, error } = await sb.from('dashboard_refresh').select('last_refreshed_at').eq('instance_guid', guid).maybeSingle();
+        if (error) throw new StoreError('reading the refresh time failed', error.code);
+        return (data as { last_refreshed_at: string | null } | null)?.last_refreshed_at ?? null;
+      },
+    };
+  }
+}
