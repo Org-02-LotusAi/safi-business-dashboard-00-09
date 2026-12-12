@@ -1,11 +1,13 @@
 // Copyright 2026 Lotus AI Works LLC. Proprietary and confidential.
 // The Service's HTTP app (spec/safi-dashboard.openapi.yaml). buildApp(deps) returns a Fastify instance with the API under /v1.
-// Part B adds routes (refresh, page-ticket, pages, static) and a scheduler by registering more on the returned app with the AppContext.
+// With a PageService it also refreshes and draws pages (refresh_dashboard, get_page_ticket, /pages/<slug>/); it serves the web app at /.
 import Fastify, { type FastifyInstance, type FastifyReply, type FastifyRequest, type FastifyServerOptions } from 'fastify';
 import type { Authenticate } from './auth.ts';
 import { UnknownBusinessError, getConfig, isTestMode } from './config.ts';
 import { registerAskRoutes } from './ask.ts';
 import { registerDashboardRoutes } from './dashboards.ts';
+import { registerPageRoutes } from './page-routes.ts';
+import type { PageService } from './pages.ts';
 import type { GatewayClient } from './gateway.ts';
 import { HttpProblem, invalid } from './problem.ts';
 import { loadSampleEvents, TestModeOnlyError } from './sample.ts';
@@ -21,6 +23,12 @@ export interface AppDeps {
   testMode?: () => boolean;
   /** The clock (default: now). */
   now?: () => Date;
+  /** Refresh timers and pages. Without it nothing is refreshed or built (in-process tests of the other operations). */
+  pages?: PageService;
+  /** HMAC secret for page tickets. Default: PAGE_TICKET_SECRET. */
+  pageTicketSecret?: string;
+  /** The built web app served at / (default packages/web/dist). */
+  webDist?: string;
   /** Fastify logger options, or false for none. Default: info-level JSON with secrets redacted. */
   logger?: FastifyServerOptions['logger'];
 }
@@ -95,6 +103,7 @@ export function buildApp(deps: AppDeps): { app: FastifyInstance; ctx: AppContext
 
   registerDashboardRoutes(app, ctx);
   registerAskRoutes(app, ctx);
+  registerPageRoutes(app, ctx);
 
   // ---- load_sample_events: test mode only ----
   app.post('/v1/test/sample-events', async (req, reply) => {

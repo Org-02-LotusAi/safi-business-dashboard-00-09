@@ -197,6 +197,10 @@ export function registerDashboardRoutes(app: FastifyInstance, ctx: AppContext): 
         app.log.error({ err: e instanceof Error ? e.name : typeof e }, 'dashboard.created event could not be written');
       }
     }
+    // Start refreshing the new dashboard (and, unless SAFI_EAGER_BUILD=0, building its page) in the background.
+    if (saved.created && deps.pages) {
+      deps.pages.dashboardCreated(saved.row).catch((e) => app.log.error({ err: e instanceof Error ? e.name : typeof e }, 'starting the dashboard refresh failed'));
+    }
 
     const view = toDashboard(saved.row, saved.created ? null : await lastRefreshed(token, saved.row));
     return reply.code(registered.status === 201 && saved.created ? 201 : 200).send(view);
