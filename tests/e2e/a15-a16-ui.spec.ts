@@ -94,11 +94,11 @@ test('A15: "How did this week compare with last?" draws a chart in the conversat
   const chartCalls = [...code!.matchAll(/(?:BarChart|LineChart|AreaChart)\(\s*\[([^\]]*)\]/g)];
   expect(chartCalls.length).toBeGreaterThan(0);
   const labels = [...chartCalls[0]![1]!.matchAll(/"([^"]+)"/g)].map((x) => x[1]!);
-  const weekOf = (label: string): string | undefined =>
-    /^\d{4}-\d{2}-\d{2}$/.test(label) ? label : /this/i.test(label) ? weeks.this : /last|prev/i.test(label) ? weeks.last : undefined;
-  const mapped = labels.map(weekOf);
-  expect(mapped, 'chart labels name this week and last week').toContain(weeks.this);
-  expect(mapped).toContain(weeks.last);
+  // A week is named by a YYYY-MM-DD date anywhere in the label, else by "this" / "last" / "prev".
+  const weekOf = (label: string): string | undefined => {
+    const date = /\d{4}-\d{2}-\d{2}/.exec(label);
+    return date ? date[0] : /this/i.test(label) ? weeks.this : /last|prev/i.test(label) ? weeks.last : undefined;
+  };
 
   const truth = await fetch(new URL(`/v1/dashboards/${dashboard.guid}/figures?from=${weeks.last}&to=${fmt(thisMonday + 7 * DAY)}`, page.url()), {
     headers: { authorization: `Bearer ${token}` },
@@ -108,24 +108,38 @@ test('A15: "How did this week compare with last?" draws a chart in the conversat
   for (const f of ((await truth.json()) as { figures: { title: string; points: { period: string; count: number }[] }[] }).figures) {
     byTitle.set(f.title.toLowerCase(), new Map(f.points.map((p) => [p.period, p.count])));
   }
-  const series = [...code!.matchAll(/Series\(\s*"([^"]+)"\s*,\s*\[([^\]]*)\]\s*\)/g)];
+  const series = [...code!.matchAll(/Series\(\s*"([^"]+)"\s*,\s*\[([^\]]*)\]\s*\)/g)].map((m) => ({ name: m[1]!, nums: m[2]!.split(',').map((v) => Number(v.trim())) }));
   expect(series.length).toBeGreaterThan(0);
-  let compared = 0;
-  for (const [, title, values] of series) {
-    const counts = byTitle.get(title!.toLowerCase());
-    expect(counts, `series "${title}" names a figure of the dashboard`).toBeDefined();
-    const nums = values!.split(',').map((v) => Number(v.trim()));
-    expect(nums).toHaveLength(labels.length);
-    mapped.forEach((week, i) => {
-      expect(week, `label "${labels[i]}" is a week`).toBeDefined();
-      expect(nums[i], `${title} at ${week}`).toBe(counts!.get(week!) ?? 0);
-      compared += 1;
-    });
+
+  // The model may put the weeks on the x-axis (one series per figure) or the figures on the x-axis (one series per week).
+  const labelWeeks = labels.map(weekOf);
+  const seriesWeeks = series.map((s) => weekOf(s.name));
+  const weeksAsCategories = labelWeeks.includes(weeks.this) && labelWeeks.includes(weeks.last);
+  const weeksAsSeries = seriesWeeks.includes(weeks.this) && seriesWeeks.includes(weeks.last);
+  expect(weeksAsCategories || weeksAsSeries, 'the chart names this week and last week, as its labels or as its series').toBe(true);
+
+  // Every (figure, week, number) the chart draws, in either orientation.
+  const cells: { title: string; week: string | undefined; value: number }[] = [];
+  if (weeksAsCategories) {
+    for (const s of series) {
+      expect(s.nums, `series "${s.name}" has one number per label`).toHaveLength(labels.length);
+      labelWeeks.forEach((week, i) => cells.push({ title: s.name, week, value: s.nums[i]! }));
+    }
+  } else {
+    for (const s of series) {
+      expect(s.nums, `series "${s.name}" has one number per label`).toHaveLength(labels.length);
+      labels.forEach((title, i) => cells.push({ title, week: weekOf(s.name), value: s.nums[i]! }));
+    }
   }
-  expect(compared).toBeGreaterThanOrEqual(2);
-  // This week is not all zero: the events written first show up in at least one series.
-  const thisAt = mapped.indexOf(weeks.this);
-  expect(Math.max(...series.map(([, , v]) => Number(v!.split(',')[thisAt]!.trim())))).toBeGreaterThan(0);
+  for (const c of cells) {
+    expect(c.week, `"${c.title}" is drawn for a week`).toBeDefined();
+    const counts = byTitle.get(c.title.toLowerCase());
+    expect(counts, `"${c.title}" names a figure of the dashboard`).toBeDefined();
+    expect(c.value, `${c.title} at ${c.week}`).toBe(counts!.get(c.week!) ?? 0);
+  }
+  expect(cells.length).toBeGreaterThanOrEqual(2);
+  // This week is not all zero: the events written first show up in the chart.
+  expect(Math.max(...cells.filter((c) => c.week === weeks.this).map((c) => c.value))).toBeGreaterThan(0);
 });
 
 test('A16: "What was our revenue last month?" is answered with the dashboard does not hold it, no chart, no figures call', async ({ page }) => {

@@ -235,7 +235,7 @@ async function main(): Promise<number> {
       n += 1;
     }
 
-    service = await start('Service', '30-service.txt', ['--env-file=.env', 'packages/service/src/main.ts'], `${BASE}/`, { SAFI_TEST_MODE: '1' });
+    service = await start('Service', '30-service.txt', ['--env-file=.env', 'packages/service/src/main.ts'], `${BASE}/`, { SAFI_TEST_MODE: '1', SAFI_EAGER_BUILD: '0' });
     await run('sample events (reload)', '31-sample-events.txt', ['--env-file=.env', 'scripts/sample-events.ts']);
     await vitest('live acceptance A20 (second Template, built page)', '32-a20.txt', ['tests/acceptance/a20-second-template.test.ts'], '32-a20.json');
     await vitest('live acceptance A07 (three rule-breaking tests)', '33-a07.txt', ['tests/acceptance/a07-break-rules.test.ts'], '33-a07.json');
