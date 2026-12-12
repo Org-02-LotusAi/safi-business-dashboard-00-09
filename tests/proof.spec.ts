@@ -308,7 +308,7 @@ test('the proof on Lotus AI Works, steps 1 to 9', async ({ page }) => {
     await expect.poll(read, { timeout: 120_000, intervals: [1000] }).toBe(before + 1);
     const seconds = Math.round((Date.now() - written) / 1000);
     saw(`Enquiries, this week, after: ${before + 1}, drawn on the page ${seconds} s after the event (the page is refreshed every 60 s and the web app reloads it)`);
-    expect(seconds, 'within a minute (60 s refresh plus up to 15 s to reload the page)').toBeLessThanOrEqual(75);
+    expect(seconds, 'within a minute (SOW proof step 4)').toBeLessThanOrEqual(60);
     thisWeekEnquiries = before + 1;
     await page.waitForTimeout(4000);
   });
