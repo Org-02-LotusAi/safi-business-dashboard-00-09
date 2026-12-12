@@ -4,6 +4,7 @@
 import Fastify, { type FastifyInstance, type FastifyReply, type FastifyRequest, type FastifyServerOptions } from 'fastify';
 import type { Authenticate } from './auth.ts';
 import { UnknownBusinessError, getConfig, isTestMode } from './config.ts';
+import { registerAskRoutes } from './ask.ts';
 import { registerDashboardRoutes } from './dashboards.ts';
 import type { GatewayClient } from './gateway.ts';
 import { HttpProblem, invalid } from './problem.ts';
@@ -93,6 +94,7 @@ export function buildApp(deps: AppDeps): { app: FastifyInstance; ctx: AppContext
   };
 
   registerDashboardRoutes(app, ctx);
+  registerAskRoutes(app, ctx);
 
   // ---- load_sample_events: test mode only ----
   app.post('/v1/test/sample-events', async (req, reply) => {
