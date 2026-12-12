@@ -9,7 +9,7 @@ import { businessConfig, getConfig, repoRoot, UnknownBusinessError } from './con
 import { DateRangeError, getFigures, parseDay } from './counting.ts';
 import { writeEvent } from './events.ts';
 import { GatewayError } from './gateway.ts';
-import { isGuid, uuidv7 } from './ids.ts';
+import { isGuid } from './ids.ts';
 import { HttpProblem, invalid, notFound, upstreamFailed } from './problem.ts';
 import type { DashboardRow } from './store.ts';
 import { gatewayProblem, readTemplate, TemplateRefused } from './templates.ts';
@@ -167,7 +167,7 @@ export function registerDashboardRoutes(app: FastifyInstance, ctx: AppContext): 
         instance_guid: inst.guid,
         template_guid: body.template_guid,
         business,
-        slug: uuidv7(),
+        slug: key, // the address given to people is /d/<key>, and the web app finds the dashboard by its slug
         name: inst.name,
         location: inst.location,
         refresh_seconds: template.refresh_seconds,
