@@ -1,0 +1,13 @@
+{
+  "name": "@safi/service",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Safi Business Dashboard back end. Copyright 2026 Lotus AI Works LLC. Proprietary and confidential.",
+  "license": "UNLICENSED",
+  "type": "module",
+  "dependencies": {
+    "@clickhouse/client": "1.26.0",
+    "ajv": "8.20.0",
+    "ajv-formats": "3.0.1"
+  }
+}

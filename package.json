@@ -18,6 +18,7 @@
     "setup-env": "node scripts/setup-env.ts",
     "bootstrap": "node --env-file=.env infra/clickhouse/bootstrap.ts",
     "gateway:standin": "node --env-file=.env packages/gateway-standin/src/main.ts",
+    "sample-events": "node --env-file=.env scripts/sample-events.ts",
     "seed-users":"node --env-file=.env scripts/seed-users.ts"
   },
   "devDependencies": {
