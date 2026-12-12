@@ -1,0 +1,23 @@
+{
+  "name": "@safi/chat-ui-lib",
+  "version": "1.0.0",
+  "private": true,
+  "description": "The OpenUI component library used to draw answers in chat. Copyright 2026 Lotus AI Works LLC. Proprietary and confidential.",
+  "license": "UNLICENSED",
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "scripts": {
+    "prompt": "node src/write-prompt.ts"
+  },
+  "dependencies": {
+    "@openuidev/react-headless": "0.20.3",
+    "@openuidev/react-lang": "1.3.0",
+    "@openuidev/react-ui": "0.20.3",
+    "react": "19.3.1",
+    "react-dom": "19.3.1",
+    "zod": "4.6.7",
+    "zustand": "4.5.7"
+  }
+}
