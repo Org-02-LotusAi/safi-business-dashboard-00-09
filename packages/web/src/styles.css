@@ -85,3 +85,6 @@ a { color: var(--harbour); }
   .chat-panel { height: 80vh; flex: none; }
   .top { padding: 10px 16px; }
 }
+
+/* OpenUI's floating inspector button sits over the Send button. */
+button[aria-label='Open OpenUI Inspect'] { display: none; }

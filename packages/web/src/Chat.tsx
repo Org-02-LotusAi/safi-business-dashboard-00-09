@@ -32,11 +32,12 @@ function AssistantMessage() {
   const working = useAuiState((s) => (s.message.metadata as { custom?: { working?: string | null } }).custom?.working ?? null);
   const status = useAuiState((s) => s.message.status);
   const failed = status?.type === 'incomplete' && status.reason === 'error';
-  const error = failed ? String((status as { error?: unknown }).error ?? '') : '';
+  const raw = failed ? (status as { error?: unknown }).error : undefined;
+  const error = typeof raw === 'string' ? raw : ((raw as { message?: string } | undefined)?.message ?? '');
   return (
     <MessagePrimitive.Root className="msg msg-assistant">
       <div className="bubble">
-        {working ? (
+        {working && !failed ? (
           <div className="working" role="status" data-testid="working">
             <span className="dots" aria-hidden="true" />
             {working}
