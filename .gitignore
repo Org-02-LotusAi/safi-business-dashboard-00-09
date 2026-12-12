@@ -1,0 +1,12 @@
+node_modules/
+dist/
+.env
+*.log
+logs/
+var/
+data/
+test-results/
+playwright-report/
+.superpowers/
+.evidence/
+build/

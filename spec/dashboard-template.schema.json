@@ -1,0 +1,112 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://safi.ai/schemas/00/dashboard-template/1.0.0/dashboard-template.schema.json",
+  "$comment": "Copyright 2026 Lotus AI Works LLC. Proprietary and confidential.",
+  "title": "Dashboard Template",
+  "description": "A complete dashboard: which figures it shows, how each is counted from the events in ClickHouse, how they are laid out, and how often they refresh. Every field is required and unknown fields are refused. A Template never contains a secret, a password, a key or a person's private details.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema_version",
+    "name",
+    "business",
+    "refresh_seconds",
+    "figures",
+    "layout"
+  ],
+  "properties": {
+    "schema_version": {
+      "description": "Version of this schema the Template was written for.",
+      "const": "1.0.0"
+    },
+    "name": {
+      "description": "Name shown to people.",
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 80
+    },
+    "business": {
+      "description": "ID of the business in the shared business description.",
+      "$ref": "#/$defs/id"
+    },
+    "refresh_seconds": {
+      "description": "How often the figures are worked out again.",
+      "type": "integer",
+      "minimum": 10,
+      "maximum": 86400
+    },
+    "figures": {
+      "description": "The figures. Each is a count of events with outcome ok, by day or by week. A Template holds no SQL.",
+      "type": "array",
+      "minItems": 1,
+      "maxItems": 24,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "id",
+          "title",
+          "service",
+          "event",
+          "where",
+          "by"
+        ],
+        "properties": {
+          "id": {
+            "$ref": "#/$defs/id"
+          },
+          "title": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 80
+          },
+          "service": {
+            "$ref": "#/$defs/id"
+          },
+          "event": {
+            "type": "string",
+            "pattern": "^[a-z][a-z0-9_]*\\.[a-z][a-z0-9_]*$"
+          },
+          "where": {
+            "description": "Keys in the event's data that must equal these values.",
+            "type": "object",
+            "maxProperties": 3,
+            "additionalProperties": {
+              "type": "string",
+              "maxLength": 100
+            }
+          },
+          "by": {
+            "enum": [
+              "day",
+              "week"
+            ]
+          }
+        }
+      }
+    },
+    "layout": {
+      "description": "Rows of figure IDs, top to bottom.",
+      "type": "array",
+      "minItems": 1,
+      "maxItems": 12,
+      "items": {
+        "type": "array",
+        "minItems": 1,
+        "maxItems": 4,
+        "items": {
+          "$ref": "#/$defs/id"
+        },
+        "uniqueItems": true
+      }
+    }
+  },
+  "$defs": {
+    "id": {
+      "description": "A short ID: lower-case words joined by hyphens.",
+      "type": "string",
+      "pattern": "^[a-z][a-z0-9]*(-[a-z0-9]+)*$",
+      "maxLength": 63
+    }
+  }
+}

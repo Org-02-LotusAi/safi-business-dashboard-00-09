@@ -1,0 +1,445 @@
+SOW 00-09: Safi Business Dashboard
+Dec 10, 2026  · want to upgrade to Sonnet
+What this SOW delivers
+Safi Business Dashboard delivers templated dashboards built on best practice for small 
+businesses. A Template is a complete dashboard: which figures it shows, how each is 
+worked out from the events in ClickHouse, how they are laid out, and how often they 
+refresh. An Instance is one business's dashboard, read-only, showing that business's 
+figures and no one else's. The Service contains no dashboard of its own and draws 
+whatever the Template describes. The developer loads sample events, so this SOW does 
+not wait for any other.
+Item This SOW
+SOW number 00-09
+Issued by Lotus AI Works LLC
+Size One developer, six working hours
+Due Within 24 hours of the authorized start
+Status Final. Issued 10 December 2026.
+The developer delivers six things:
+1. safi-dashboard.openapi.yaml , written first, from the Operations table in this SOW, 
+in the style of instantiation.openapi.yaml .
+2. The back end, with those operations.
+3. The dashboard pages, drawn with Evidence from the Template's layout.
+4. A conversation in assistant-ui, where a dashboard is created and questions are 
+answered with charts through OpenUI.
+5. A script that writes sample events for two businesses, with known counts for every 
+week.
+6. Tests A01 to A23, the proof and the handover.
+1 / 14
+Standard terms
+This part is the same in every SOW in the series.
+Every SOW in this series delivers one standalone Service that creates Instances from 
+Templates. A Template is a JSON file defined by a JSON Schema that we supply. An 
+Instance is created from one registered Template and stays tied to it; a changed Template 
+is a new Template. Every Template and Instance is registered through an OpenAPI 
+Gateway, which assigns each a GUID and never alters a stored record. A Service is used by 
+conversation in an assistant-ui front end, where the AI calls the Gateway's operations. The 
+developer builds the Service exactly to the supplied specs and tests it against their own 
+instance of the Gateway. Our team then tests it from our own cloud, through our own 
+Gateway and endpoint.
+Term Rule
+Size One developer, one SOW, one Service that works 
+by itself. Six working hours.
+Delivery Due within 24 hours of the authorized start.
+Specifications The JSON Schema and OpenAPI files in the SOW 
+are the contract. JSON Schema is the source of 
+truth. Build exactly to them.
+Open source Used exactly as published and never modified. 
+Every component used is listed in the repository's 
+preamble.
+AI-first An AI coding assistant is used throughout. 
+AI_LOG.md  records the work as it happens. No 
+secret is ever given to an AI tool.
+Developer's testing Against the developer's own instance of the 
+Gateway, in the developer's own cloud.
+Our testing After handover, from our own cloud, through our 
+own Gateway and endpoint. It is not part of the six 
+hours.
+Acceptance and payment We pay only when we accept the Service by 
+actually using it. We alone decide. There is no part 
+payment.
+2 / 14
+Term Rule
+Blocked If something needed is missing, or six hours is not 
+credible, the developer reports BLOCKED before 
+starting and does not deliver a partial Service.
+IP rights
+By agreeing to a SOW, the Developer agrees that all code, documentation and other work 
+created under it ("the Work") is the sole and exclusive property of Lotus AI Works LLC 
+from the moment it is created. To the extent the Work is not a work made for hire, the 
+Developer hereby irrevocably assigns to Lotus AI Works LLC all rights in it worldwide, 
+including all copyrights, and waives any moral rights as far as the law allows. The only 
+exception is the open source components listed in the preamble of the repository, each 
+with its name, version and license. These stay under their own licenses, and no open 
+source component may be used unless it is listed there. All work is done in the repository 
+Lotus AI Works LLC provisions in its own Git account, and every source file carries the 
+notice "Copyright 2026 Lotus AI Works LLC. Proprietary and confidential." The Developer 
+confirms that the Work is original and contains no code belonging to anyone else, apart 
+from the listed open source components. The Developer will keep the Work confidential, 
+will keep no copy and make no use of it after handover, and will sign any further document 
+Lotus AI Works LLC reasonably needs to confirm its ownership.
+What we supply and what the developer brings
+The six hours start only when everything in both lists is in the developer's hands and 
+working.
+We supply File
+The Dashboard Template schema dashboard-template.schema.json
+The first Template, for Lotus AI Works lotus-dashboard.dashboard-template.json
+The standard Gateway interface instantiation.openapi.yaml
+The shared business description and its 
+schema
+lotus-ai-works.business.json , 
+business.schema.json
+The standard event shape and its table event.schema.json , events.clickhouse.sql
+3 / 14
+We supply File
+The Gateway's code and bring-up script From the Safi Gateway SOW
+A repository in our Git account Named at the authorized start
+The developer brings:
+Their own Gateway instance, Supabase and ClickHouse, and LiteLLM with a model 
+under the profile standard .
+Evidence and OpenUI, installed as published.
+Their own AI coding assistant.
+Before the clock starts, the developer confirms each of these in writing, or reports 
+BLOCKED:
+Every supplied file is received and passes validation.
+Their Gateway instance is up and register_template  answers.
+The events  table can be created in ClickHouse in two separate databases.
+Evidence builds a page from a ClickHouse query.
+Six hours is credible for this SOW.
+Components
+Job Component Used here for
+Events ClickHouse Where every figure comes 
+from
+Dashboards written as SQL and 
+markdown
+Evidence Drawing the dashboard's 
+pages
+Interactive answers in the chat OpenUI The chart that answers a 
+question
+Working data and sign-in Supabase Sign-in, and the list of 
+dashboards
+Service code Node 22 with TypeScript, 
+Ajv
+The back end
+4 / 14
+Job Component Used here for
+Chat front end assistant-ui, React, Vite, 
+LiteLLM
+The conversation
+The OpenAPI Gateway The developer's own 
+instance
+Registering Templates and 
+dashboards
+Tests Vitest, Playwright A01 to A23
+The Dashboard Template
+A Dashboard Template is a JSON file that passes dashboard-template.schema.json . All 
+six fields are required, and a field the schema does not name is refused.
+Field Holds What the service does with it
+schema_version 1.0.0 Refuses any other value.
+name Up to 80 characters The dashboard's name.
+business An ID, here lotus-ai-
+works
+Finds the shared business description, and 
+that business's ClickHouse database.
+refresh_seconds 10 to 86,400 Works the figures out again this often.
+figures 1 to 24 figures Counts each one from the events.
+layout Rows of figure IDs Lays the figures out in these rows. Refuses 
+an ID that is not in figures .
+Each figure is a count of events, and nothing else. It holds the service that wrote the 
+events, the event's name, values that keys in the event's data  must equal, and whether to 
+count by day or by week. Only events with the outcome ok  are counted. A Template 
+holds no SQL.
+The first Template is lotus-dashboard.dashboard-template.json , with six figures by 
+week, in two rows of three:
+5 / 14
+Figure Counts events 
+named
+Written by Where
+Visits page.viewed safi-spa
+Enquiries lead.added safi-sales
+Consultations call.booked safi-sales
+Proposals lead.moved safi-sales to_stage  is 
+proposal
+Engagements 
+started
+lead.moved safi-sales to_stage  is 
+consulting
+Calls handled call.ended communication-
+assistant
+Operations
+Safi Business Dashboard calls the four standard Gateway operations, with the caller's own 
+sign-in token, and adds six of its own.
+Operation Called by Does
+create_dashboard The AI in the conversation Makes a dashboard from a 
+registered Template for one 
+business and registers it as an 
+Instance.
+get_dashboard The AI in the conversation Reads one dashboard: its address, 
+its Template and when it last 
+refreshed.
+get_figures The AI in the conversation, 
+and the pages
+Returns one or more of the 
+dashboard's figures, by day or 
+week, between two dates.
+ask_dashboard The front end Sends a person's question to the 
+AI and streams the answer, with a 
+chart.
+6 / 14
+Operation Called by Does
+refresh_dashboard The service, on its own timer Works every figure out again and 
+redraws the pages.
+load_sample_events The developer, in test mode 
+only
+Writes the sample events into a 
+business's database.
+How a figure is counted
+1. The service finds the business's ClickHouse database from its own configuration, by 
+the business's ID.
+2. It counts the rows in that database's events  table where service  and name  equal 
+the figure's, outcome  is ok , and each key in the figure's where  equals its value in the 
+event's data .
+3. It groups the count by day or by week.
+4. Every value taken from the Template is passed to ClickHouse as a parameter. None is 
+ever joined into the text of a query.
+5. The service reads with a ClickHouse user that can only read, and only in that one 
+database.
+How a question is answered
+1. ask_dashboard  gives the AI one tool, get_figures , for this dashboard only.
+2. The AI asks for the figures and dates it needs. It cannot write or run a query.
+3. The AI answers in words and describes a chart. OpenUI draws it in the conversation.
+4. Every number in the answer comes from get_figures . If the question is about 
+something the dashboard does not hold, the AI says so.
+Rules the service enforces
+1. The Service holds no dashboard of its own. Figures, layout and refresh all come from 
+the Template.
+2. A dashboard only reads. Nothing it does can add, change or remove an event.
+3. A dashboard shows one business's figures. It cannot read another business's 
+database.
+7 / 14
+4. A Template holds no SQL, and no value from a Template is ever joined into a query's 
+text.
+5. The AI cannot query ClickHouse. It can only ask for the figures in the dashboard's own 
+Template.
+6. Only events with the outcome ok  are counted.
+7. A dashboard never changes after it is created. A changed Template is a new Template 
+and a new dashboard.
+8. ClickHouse passwords are kept in the service's secret store, and never appear in a 
+conversation, a Template, an event or a log.
+9. The service registers through the Gateway with the caller's own token.
+Events
+The Service's own events go to its own events  table, not to a business's database. 
+service  is safi-dashboard  and instance_guid  is the dashboard.
+Event name Outcome Written when Keys in data
+dashboard.created ok  or 
+refused
+create_dashboard  finished, 
+or a rule stopped it.
+figures , reason 
+when refused
+dashboard.refreshed ok  or 
+failed
+A refresh ended. figures , ms
+question.answered ok A question was answered. figures_used
+question.refused refused A question was about 
+something the dashboard 
+does not hold.
+None
+The sample events
+The developer's script writes events in the shape of event.schema.json  into two 
+databases: one for Lotus AI Works and one for a made-up second business. It covers the 
+last eight whole weeks. For every figure and every week it writes a known number of 
+events, different for each business, and prints those numbers as a table. It also writes 
+some events with the outcome refused , and some lead.moved  events to other stages, 
+which must not be counted.
+8 / 14
+Tests
+Every test passes on the developer's own Gateway instance and a real ClickHouse before 
+handover.
+# Test Passes when
+A01 A valid Template registers. An invalid 
+one is refused.
+The Lotus AI Works dashboard Template 
+returns a GUID. With figures  removed it 
+is refused.
+A02 A dashboard is created by conversation 
+alone.
+The person asks for the dashboard and 
+gets its address and GUID.
+A03 A repeat creates no duplicate. create_dashboard  twice with one 
+Idempotency-Key gives one dashboard.
+A04 A changed Template is a new Template. A Template with a seventh figure 
+registers with its parent named. The first 
+dashboard still shows six.
+A05 One person cannot read another's 
+records.
+A second signed-in person cannot open 
+the first's dashboard.
+A06 A secret is refused. A Template holding a ClickHouse 
+password is refused as secret-found .
+A07 Three further tests, written by the 
+developer.
+Each tries to break one of the nine rules, 
+and fails to.
+A10 Drawn as the Template says The page shows six figures in two rows of 
+three, in the Template's order.
+A11 The right numbers For every figure and every one of the 
+eight weeks, the page shows the number 
+the sample script printed.
+A12 It changes One new event is written. Within 
+refresh_seconds  the figure rises by one.
+A13 Only ok  is counted The refused  sample events do not 
+appear in any figure.
+9 / 14
+# Test Passes when
+A14 The where  works Proposals counts only moves to 
+proposal . Engagements started counts 
+only moves to consulting .
+A15 A question, a chart Asked how this week compared with last, 
+it answers with a chart of both weeks. The 
+numbers equal get_figures .
+A16 Not on this dashboard Asked for revenue, it says the dashboard 
+does not hold it. No query is run.
+A17 One business only The second business's dashboard shows 
+its own numbers. The first's ClickHouse 
+user is refused when it reads the second's 
+database.
+A18 Read-only Each ClickHouse user is refused when it 
+tries to add, change or remove anything.
+A19 A value that looks like SQL A Template whose where  value is a piece 
+of SQL counts zero, and nothing else 
+happens.
+A20 A second Template, unchanged Service A different dashboard, written by the 
+developer, is drawn with no change to the 
+code.
+A21 A layout that names nothing A Template whose layout names a figure 
+that does not exist is refused by 
+create_dashboard .
+A22 No events yet A dashboard on an empty database shows 
+zeros, not errors.
+A23 No secrets No password is in the repository, the built 
+pages, the logs or the Gateway.
+The proof on Lotus AI Works
+1. Run the sample script. Keep the table of numbers it prints.
+10 / 14
+2. Sign in. Give the conversation lotus-dashboard.dashboard-template.json  and ask 
+it to register the Template and create the dashboard for Lotus AI Works.
+3. Open the dashboard. Six figures, by week, match the table.
+4. Write one new lead.added  event. Within a minute, Enquiries rises by one.
+5. Ask: "How did this week compare with last?" It answers with a chart.
+6. Ask for revenue. It says the dashboard does not hold it.
+7. Create a dashboard for the second business from the same Template. It shows that 
+business's numbers.
+8. Show that the first dashboard's ClickHouse user cannot read the second business's 
+database.
+9. Draw the developer's second Template through the same Service, unchanged.
+The six hours and handover
+The six hours are the developer's alone and end at handover. The split below is a guide, not 
+a rule.
+Elapsed Work Tests it brings in
+0:00 to 
+0:45
+Review with the AI assistant. Write safi-
+dashboard.openapi.yaml . Bring up the 
+services. Register the Template.
+A01
+0:45 to 
+1:45
+The sample script, the two databases and 
+their read-only users.
+A17, A18
+1:45 to 3:15 Counting figures, create_dashboard , 
+get_figures , refresh, and the pages in 
+Evidence.
+A02 to A04, A10 to A14, A19, 
+A21, A22
+3:15 to 
+4:30
+Questions and charts through OpenUI. A15, A16
+4:30 to 
+5:15
+The second Template, secrets and three tests 
+that try to break a rule.
+A05 to A07, A20, A23
+5:15 to 
+6:00
+Run everything live, run the proof, freeze the 
+Git version and hand over.
+All
+The handover contains:
+11 / 14
+The running Service and the Lotus AI Works test dashboard, each at a stated address.
+The repository at the frozen version, with its lockfile and no secrets, and the sample 
+script in it.
+The saved output of every test, run live, and a recording of the proof.
+Sign-in details for our tester.
+A one-page guide to using the Service.
+AI_LOG.md , and a list of anything unfinished or known to be wrong.
+The developer's work is done when everything in the handover is delivered and every test 
+passes live. Acceptance and payment follow our own testing.
+Out of scope
+Figures that are not counts of events: money, averages, rates.
+Real events from the other Services. This SOW uses sample events only.
+Editing a dashboard, alerts, exports and emailed reports.
+Metabase, Rill and RisingWave.
+Any change to the Gateway or to any open source component.
+12 / 14
+Attached files
+File What it is Checked on 10 
+December 2026
+dashboard-template.schema.json The Dashboard 
+Template schema, 
+version 1.0.0
+Valid JSON Schema, 
+Draft 2020-12. Three bad 
+Templates are refused.
+lotus-dashboard.dashboard-
+template.json
+The first Template, six 
+figures
+Passes the schema
+instantiation.openapi.yaml The standard Gateway 
+interface
+Valid OpenAPI 3.1
+business.schema.json , lotus-ai-
+works.business.json
+The shared business 
+description
+Valid, and the file passes
+event.schema.json , 
+events.clickhouse.sql
+The standard event 
+shape and table
+Valid, and the table was 
+created in ClickHouse
+None of the files has been run against a real Gateway, Evidence or OpenUI. No sample 
+events are supplied.
+Open points
+# Point This SOW assumes
+1 How one business's events are kept 
+apart from another's
+One ClickHouse database for each 
+business. The standard event shape has 
+no field that names the business.
+2 The event names the figures count The names in the Safi SPA, Safi Sales and 
+Communication Assistant SOWs. If those 
+change, this Template must change with 
+them.
+3 Redrawing with Evidence at every 
+refresh
+The pages are rebuilt each time. If a build 
+takes longer than the refresh, the refresh 
+must be longer.
+13 / 14
+# Point This SOW assumes
+4 The sample events The developer writes the script. We 
+supply none.
+5 The second best-practice Template The developer writes one. Which real kind 
+of business it should be is not decided.
+6 The Service's own OpenAPI file The developer writes it first, from the 
+Operations table. We have not supplied 
+one.
+7 The delivery window and our testing 
+after handover
+24 hours. No time limit and no fix round 
+are stated for our testing.
+14 / 14

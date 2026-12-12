@@ -1,0 +1,72 @@
+{
+  "schema_version": "1.0.0",
+  "name": "Lotus AI Works dashboard",
+  "business": "lotus-ai-works",
+  "refresh_seconds": 60,
+  "figures": [
+    {
+      "id": "visits",
+      "title": "Visits",
+      "service": "safi-spa",
+      "event": "page.viewed",
+      "where": {},
+      "by": "week"
+    },
+    {
+      "id": "enquiries",
+      "title": "Enquiries",
+      "service": "safi-sales",
+      "event": "lead.added",
+      "where": {},
+      "by": "week"
+    },
+    {
+      "id": "consultations",
+      "title": "Consultations",
+      "service": "safi-sales",
+      "event": "call.booked",
+      "where": {},
+      "by": "week"
+    },
+    {
+      "id": "proposals",
+      "title": "Proposals",
+      "service": "safi-sales",
+      "event": "lead.moved",
+      "where": {
+        "to_stage": "proposal"
+      },
+      "by": "week"
+    },
+    {
+      "id": "engagements",
+      "title": "Engagements started",
+      "service": "safi-sales",
+      "event": "lead.moved",
+      "where": {
+        "to_stage": "consulting"
+      },
+      "by": "week"
+    },
+    {
+      "id": "calls",
+      "title": "Calls handled",
+      "service": "communication-assistant",
+      "event": "call.ended",
+      "where": {},
+      "by": "week"
+    }
+  ],
+  "layout": [
+    [
+      "visits",
+      "enquiries",
+      "consultations"
+    ],
+    [
+      "proposals",
+      "engagements",
+      "calls"
+    ]
+  ]
+}
