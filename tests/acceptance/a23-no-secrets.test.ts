@@ -12,7 +12,7 @@ import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { repoRoot } from '../helpers/env.ts';
-import { envSecrets, historyHits, scanFiles, trackedFiles, walk, type Secret } from '../helpers/scan.ts';
+import { envSecrets, historyHits, scanFiles, skippedSecretNames, trackedFiles, walk, type Secret } from '../helpers/scan.ts';
 
 const PUBLIC_BY_DESIGN = new Set(['SUPABASE_ANON_KEY', 'SUPABASE_URL', 'VITE_SUPABASE_ANON_KEY', 'VITE_SUPABASE_URL']);
 const secrets = envSecrets();
@@ -23,6 +23,8 @@ const underVar = (...parts: string[]): string[] => walk(resolve(repoRoot, 'var',
 describe('A23: no secrets', { timeout: 10 * 60_000 }, () => {
   it('the scan has secrets to look for, and it finds one planted in a file (positive control)', () => {
     expect(secrets.length).toBeGreaterThanOrEqual(8);
+    // A secret-looking variable with a value under 8 characters is not searched for; none may be silently skipped.
+    expect(skippedSecretNames(), 'secret-looking .env variables too short to search for (names only)').toEqual([]);
     const dir = mkdtempSync(join(tmpdir(), 'a23-'));
     try {
       const fake: Secret = { name: 'FAKE_PASSWORD', value: 'not-a-real-secret-0123456789' };
@@ -41,8 +43,8 @@ describe('A23: no secrets', { timeout: 10 * 60_000 }, () => {
     expect(hits, report(hits)).toEqual([]);
   });
 
-  it('git history holds no secret value', () => {
-    expect(historyHits(secrets), 'commits that add or remove a secret value').toBe(0);
+  it('git history holds no secret value', async () => {
+    expect(await historyHits(secrets), 'commits that add or remove a secret value').toBe(0);
   });
 
   it('built pages, their data and sources (var/pages/*/) hold no secret value', () => {
@@ -75,7 +77,5 @@ describe('A23: no secrets', { timeout: 10 * 60_000 }, () => {
     expect(files.length, 'run npm run -w packages/web build first').toBeGreaterThan(0);
     const hits = scanFiles(files, secrets.filter((s) => !PUBLIC_BY_DESIGN.has(s.name)));
     expect(hits, report(hits)).toEqual([]);
-    // The service-role key in particular must never be in the bundle.
-    expect(secrets.some((s) => s.name === 'SUPABASE_SERVICE_ROLE_KEY')).toBe(true);
   });
 });

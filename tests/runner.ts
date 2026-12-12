@@ -81,6 +81,12 @@ async function start(name: string, file: string, args: string[], url: string, ex
     }
     await new Promise((r) => setTimeout(r, 1000));
   }
+  // Never leave the half-started server on its port: stop it and wait until it has exited before failing.
+  if (child.exitCode === null) {
+    const exited = new Promise<void>((r) => child.once('exit', () => r()));
+    child.kill();
+    await exited;
+  }
   throw new Error(`${name} did not answer on ${url}`);
 }
 

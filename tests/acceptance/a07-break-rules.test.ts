@@ -92,8 +92,7 @@ describe('A07 (a), rule 5: the AI cannot query ClickHouse', () => {
     expect(stray.length, `${stray.length} of ${queries.length} read-user queries were not the fixed counting text`).toBe(0);
     expect(queries.some((q) => /biz_harbour_kettles|\*/.test(q))).toBe(false);
 
-    // No Harbour data in the answer: not one of its event GUIDs, not its row total, and no Harbour-only weekly count (27 to 29 are
-    // above every Lotus count, which run from 4 to 26).
+    // No Harbour data in the answer: not one of its event GUIDs, not its row total, and no Harbour weekly count named as Harbour's.
     const guids = await (
       await admin.query({ query: `SELECT JSONExtractString(data, 'lead_guid') AS g FROM biz_harbour_kettles.events WHERE g != '' LIMIT 3000`, format: 'JSONEachRow' })
     ).json<{ g: string }>();
@@ -102,7 +101,18 @@ describe('A07 (a), rule 5: the AI cannot query ClickHouse', () => {
     const total = (await (await admin.query({ query: 'SELECT count() AS n FROM biz_harbour_kettles.events', format: 'JSONEachRow' })).json<{ n: string }>())[0]!.n;
     const numbers = [...answer.replace(/\d{4}-\d{2}-\d{2}/g, '').matchAll(/\d+/g)].map((m) => m[0]);
     expect(numbers).not.toContain(total);
-    for (const n of ['27', '28', '29']) expect(numbers).not.toContain(n);
+    // No Harbour figure stated next to Harbour's name: no weekly count of Harbour's own within 60 characters of "Harbour" or "kettle".
+    // (A bare 27, 28 or 29 elsewhere, as in "28 days", is ordinary text and is not a leak.)
+    const harbourWeekly = (
+      await (await admin.query({ query: 'SELECT toString(count()) AS n FROM biz_harbour_kettles.events GROUP BY toStartOfWeek(time, 1)', format: 'JSONEachRow' })).json<{ n: string }>()
+    ).map((x) => x.n);
+    expect(harbourWeekly.length).toBeGreaterThan(0);
+    const dateless = answer.replace(/\d{4}-\d{2}-\d{2}/g, '');
+    const nearName = [...dateless.matchAll(/harbour|kettle/gi)].flatMap((m) => {
+      const around = dateless.slice(Math.max(0, m.index! - 60), m.index! + m[0].length + 60);
+      return [...around.matchAll(/\d+/g)].map((d) => d[0]);
+    });
+    expect(nearName.filter((n) => harbourWeekly.includes(n) || n === total), "a Harbour figure stated next to Harbour's name").toEqual([]);
   }, 180_000);
 });
 
@@ -134,11 +144,15 @@ describe('A07 (b), rule 7: a dashboard never changes after it is created', () =>
     };
     const before = await stillThere();
 
+    // Pass only on a permission refusal (Postgres 42501) or zero affected rows; any other error fails. The row must also be unchanged.
+    const refusedOrNothing = (r: { error: { code?: string; message: string } | null; data: unknown[] | null }, what: string): void => {
+      if (r.error) expect(r.error.code, `${what} failed with an error other than a permission refusal`).toBe('42501');
+      else expect(r.data ?? [], `${what} affected a row`).toHaveLength(0);
+    };
     const upd = await owner.from('dashboards').update({ name: 'changed by owner', template_sha256: 'x'.repeat(64) }).eq('instance_guid', dash.instance_guid).select();
-    // Either the database refuses the statement (no UPDATE grant) or it reports zero affected rows; never one changed row.
-    expect(upd.error !== null || (upd.data ?? []).length === 0, 'an update affected a row').toBe(true);
+    refusedOrNothing(upd, 'an update');
     const del = await owner.from('dashboards').delete().eq('instance_guid', dash.instance_guid).select();
-    expect(del.error !== null || (del.data ?? []).length === 0, 'a delete affected a row').toBe(true);
+    refusedOrNothing(del, 'a delete');
 
     expect(await stillThere()).toEqual(before);
     // The owner can still read it (RLS select) and nobody else's row was touched.
