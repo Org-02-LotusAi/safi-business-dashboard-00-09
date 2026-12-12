@@ -82,6 +82,60 @@ test('an error from the Service is shown, not swallowed (mocked /v1/ask)', async
   await expect(page.getByText('The AI service failed or could not be reached.')).toBeVisible();
 });
 
+test('CRLF framing and a last frame without a blank line are read (mocked /v1/ask)', async ({ page }) => {
+  const frames = [{ type: 'text-delta', text: 'Windows framing ok.' }, { type: 'done' }].map((e) => `data: ${JSON.stringify(e)}`);
+  await page.route('**/v1/ask', (route) =>
+    route.fulfill({ status: 200, contentType: 'text/event-stream', body: `${frames[0]}\r\n\r\n${frames[1]}` }),
+  );
+  await signIn(page);
+  await page.getByLabel('Your message').fill('Hello');
+  await page.getByRole('button', { name: 'Send' }).click();
+  await expect(page.getByText('Windows framing ok.')).toBeVisible();
+});
+
+test('a malformed stream frame shows a readable error (mocked /v1/ask)', async ({ page }) => {
+  await page.route('**/v1/ask', (route) => route.fulfill({ status: 200, contentType: 'text/event-stream', body: 'data: {not json\n\n' }));
+  await signIn(page);
+  await page.getByLabel('Your message').fill('Hello');
+  await page.getByRole('button', { name: 'Send' }).click();
+  await expect(page.getByText('The answer could not be read')).toBeVisible();
+});
+
+test('each page reload uses a fresh page ticket (mocked Service)', async ({ page }) => {
+  const guid = '11111111-1111-4111-8111-111111111111';
+  const slug = '22222222-2222-4222-8222-222222222222';
+  let polls = 0;
+  let tickets = 0;
+  const pageTickets: (string | null)[] = [];
+  await signIn(page);
+  await page.route('**/rest/v1/dashboards*', (route) =>
+    route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ instance_guid: guid, name: 'Ticket test' }) }),
+  );
+  await page.route(`**/v1/dashboards/${guid}`, (route) => {
+    polls += 1;
+    // The first polls see one refresh time; later polls see a newer one, which makes the page reload.
+    const last = polls <= 2 ? '2026-12-12T10:00:00Z' : '2026-12-12T10:01:00Z';
+    return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ guid, name: 'Ticket test', last_refreshed_at: last, refresh_seconds: 60 }) });
+  });
+  await page.route(`**/v1/dashboards/${guid}/page-ticket`, (route) => {
+    tickets += 1;
+    const ticket = `ticket-${tickets}`;
+    return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ ticket, page_url: `/pages/${slug}/?ticket=${ticket}`, expires_at: '2099-01-01T00:00:00Z' }) });
+  });
+  await page.route(`**/pages/${slug}/**`, (route) => {
+    pageTickets.push(new URL(route.request().url()).searchParams.get('ticket'));
+    return route.fulfill({ status: 200, contentType: 'text/html', body: '<html><body>page</body></html>' });
+  });
+  // Navigate inside the app (as a click on a dashboard does) so the signed-in session is kept.
+  await page.evaluate((path) => {
+    history.pushState(null, '', path);
+    window.dispatchEvent(new PopStateEvent('popstate'));
+  }, `/d/${slug}`);
+  await expect(page.getByTestId('page-frame')).toHaveAttribute('src', /ticket=ticket-1/);
+  await expect(page.getByTestId('page-frame')).toHaveAttribute('src', /ticket=ticket-2/, { timeout: 30_000 });
+  await expect.poll(() => pageTickets).toEqual(['ticket-1', 'ticket-2']);
+});
+
 // Real Service and model: set RUN_LIVE=1 with the Service running (the model is called once).
 test('live: a question on a dashboard streams an answer from the Service', async ({ page }) => {
   test.skip(process.env.RUN_LIVE !== '1', 'needs the Service and the model: set RUN_LIVE=1');

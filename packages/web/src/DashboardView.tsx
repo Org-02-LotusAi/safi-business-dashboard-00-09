@@ -6,11 +6,12 @@ import { go } from './router.ts';
 import { supabase } from './supabase.ts';
 
 const POLL_MS = 5000;
+const RENEW_MS = 50 * 60 * 1000;
 
 export function DashboardView({ slug }: { slug: string }) {
   const [guid, setGuid] = useState<string | null>(null);
   const [name, setName] = useState('');
-  const [src, setSrc] = useState<string | null>(null);
+  const [frame, setFrame] = useState<{ src: string; version: number } | null>(null);
   const [version, setVersion] = useState(0);
   const [error, setError] = useState<string | null>(null);
   const lastSeen = useRef<string | null | undefined>(undefined);
@@ -38,16 +39,27 @@ export function DashboardView({ slug }: { slug: string }) {
   }, [slug]);
 
   // The page ticket: the Service sets the page cookie when the iframe opens the ticket address.
+  // A ticket lives about two minutes and is single-use in effect, so every (re)load fetches a new one.
+  // The page is also reloaded with a new ticket before the page cookie can expire (RENEW_MS).
   useEffect(() => {
     if (!guid) return;
     let live = true;
     getPageTicket(guid)
-      .then((t) => live && setSrc(t.page_url))
+      .then((t) => {
+        if (!live) return;
+        setError(null);
+        setFrame({ src: t.page_url, version });
+      })
       .catch((e: Error) => live && setError(e.message));
     return () => {
       live = false;
     };
-  }, [guid]);
+  }, [guid, version]);
+
+  useEffect(() => {
+    const timer = setInterval(() => setVersion((v) => v + 1), RENEW_MS);
+    return () => clearInterval(timer);
+  }, []);
 
   // Reload the page when the figures were worked out again.
   useEffect(() => {
@@ -92,8 +104,8 @@ export function DashboardView({ slug }: { slug: string }) {
       ) : null}
       <div className="dash-body">
         <section className="panel page-panel" aria-label="Dashboard page">
-          {src ? (
-            <iframe key={version} title="Dashboard page" src={src} data-testid="page-frame" data-version={version} />
+          {frame ? (
+            <iframe key={frame.version} title="Dashboard page" src={frame.src} data-testid="page-frame" data-version={frame.version} />
           ) : error ? null : (
             <p className="muted pad">Opening the dashboard</p>
           )}

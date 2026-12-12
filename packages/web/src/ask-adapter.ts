@@ -17,7 +17,22 @@ const WORKING: Record<string, string> = {
   get_dashboard: 'Reading the dashboard',
 };
 
-/** Split an SSE byte stream into the JSON of each `data:` frame. */
+/** The JSON of one SSE frame (its `data:` lines), or null when the frame carries no data. A bad payload becomes a readable error. */
+function parseFrame(frame: string): AskEvent | null {
+  const data = frame
+    .split(/\r?\n/)
+    .filter((l) => l.startsWith('data:'))
+    .map((l) => l.slice(5).trimStart())
+    .join('\n');
+  if (!data) return null;
+  try {
+    return JSON.parse(data) as AskEvent;
+  } catch {
+    throw new Error('The answer could not be read: the Service sent something unexpected. Try asking again.');
+  }
+}
+
+/** Split an SSE byte stream into the JSON of each `data:` frame. Frames end with a blank line (LF or CRLF); a last frame without one is still read. */
 export async function* readEvents(body: ReadableStream<Uint8Array>): AsyncGenerator<AskEvent> {
   const reader = body.getReader();
   const decoder = new TextDecoder();
@@ -25,18 +40,17 @@ export async function* readEvents(body: ReadableStream<Uint8Array>): AsyncGenera
   for (;;) {
     const { value, done } = await reader.read();
     buffer += decoder.decode(value, { stream: !done });
-    let at: number;
-    while ((at = buffer.indexOf('\n\n')) >= 0) {
-      const frame = buffer.slice(0, at);
-      buffer = buffer.slice(at + 2);
-      const data = frame
-        .split('\n')
-        .filter((l) => l.startsWith('data:'))
-        .map((l) => l.slice(5).trimStart())
-        .join('\n');
-      if (data) yield JSON.parse(data) as AskEvent;
+    for (let m = /\r?\n\r?\n/.exec(buffer); m; m = /\r?\n\r?\n/.exec(buffer)) {
+      const frame = buffer.slice(0, m.index);
+      buffer = buffer.slice(m.index + m[0].length);
+      const ev = parseFrame(frame);
+      if (ev) yield ev;
     }
-    if (done) return;
+    if (done) {
+      const ev = parseFrame(buffer);
+      if (ev) yield ev;
+      return;
+    }
   }
 }
 
