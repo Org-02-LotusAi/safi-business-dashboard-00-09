@@ -43,7 +43,24 @@ Json files we write that must refuse unknown fields (Templates, business descrip
 | vite | 8.4.2 | MIT | Dev server and build of the web app (dev) |
 | @vitejs/plugin-react | 6.3.1 | MIT | React support for Vite (dev) |
 | @types/react, @types/react-dom | 19.3.3, 19.3.0 | MIT | React type definitions (dev) |
-| @playwright/test | 1.66.0 | Apache-2.0 | Browser tests of the web app (`tests/e2e`, dev) |
+| @playwright/test | 1.66.0 | Apache-2.0 | Browser tests of the web app (`tests/e2e`, dev) and of the dashboard page (A12) |
+| @evidence-dev/evidence | 40.1.8 | MIT | Builds the dashboard pages and turns figure CSVs into page data (`packages/pages-base`) |
+| @evidence-dev/core-components | 5.4.2 | MIT | Evidence page components (Grid, BigValue, BarChart, DataTable) |
+| @evidence-dev/csv | 1.0.16 | MIT | Evidence CSV source (the figure CSVs) |
+| @sveltejs/vite-plugin-svelte | 3.1.2 | MIT | Peer of Evidence (pinned explicitly in `packages/pages-base`) |
+| svelte | 4.2.19 | MIT | Peer of Evidence |
+| svelte-preprocess | 5.1.3 | MIT | Peer of Evidence |
+| svelte2tsx | 0.7.4 | MIT | Peer of Evidence |
+| vite (in `packages/pages-base` only) | 5.4.21 | MIT | Peer of Evidence |
+| typescript (in `packages/pages-base` only) | 5.4.2 | Apache-2.0 | Peer of Evidence |
+| tailwindcss | 3.4.18 | MIT | Peer of Evidence |
+| postcss | 8.5.6 | MIT | Peer of Evidence |
+| postcss-load-config | 4.0.2 | MIT | Peer of Evidence |
+| autoprefixer | 10.4.21 | MIT | Peer of Evidence |
+| debounce | 1.2.1 | MIT | Peer of Evidence |
+| git-remote-origin-url | 4.0.0 | MIT | Peer of Evidence |
+| unist-util-visit | 4.1.2 | MIT | Peer of Evidence |
+| DuckDB parquet extension (fetched by the viewer's browser from extensions.duckdb.org) | v1.4.3 | MIT | Read by Evidence's in-browser DuckDB to load page data; not installed by us |
 
 More components are added here as each task introduces them.
 
@@ -56,9 +73,22 @@ Browser tests: `npx playwright test` (Node 22; starts the Vite dev server; stack
 ## Running the Service
 
 `npm run service` (Node 22, stack up, the Gateway or its stand-in up, `.env` present) listens on `SERVICE_PORT` (8180). The API is under `/v1` (`spec/safi-dashboard.openapi.yaml`).
-This part provides `create_dashboard`, `get_dashboard`, `get_figures` and `load_sample_events` (test mode only, `SAFI_TEST_MODE=1`).
+It provides every operation of the contract, refreshes every dashboard on its own timer and serves the pages (below).
 `get_figures` with no `from`/`to` returns the eight whole weeks before this week plus the current week (Monday to the next Monday, UTC).
 Live tests: `npx vitest run tests/acceptance/a01-a06-a21-service.test.ts` (needs `npm run gateway:standin`).
+
+## Dashboard pages and refresh
+
+`packages/pages-base` is the Evidence project (exact pins, every peer explicit, overrides from its lockfile). It is **not** an npm workspace (the root lists its workspaces explicitly): hoisting would mix its vite 5 / typescript 5 / svelte 4 with the web app's versions, and `evidence build` runs `npx vite build` that must find its own vite. Install it once with `npm run pages:install` (`npm ci` in that folder, about 5 minutes). Only `package.json`, `package-lock.json` and `.gitignore` are kept there; the Service writes the rest for each build. Nothing in `node_modules` or `.evidence/template` is ever changed.
+
+- **Build once, refresh data.** Each dashboard's site is built once (`evidence build`, about 5 minutes) by one background build queue (one build at a time, cross-process lock `packages/pages-base/.build.lock`) with basePath `/pages/<slug>`, into `var/pages/<slug>/site-*/` (pointer `site.json`). Until then the page shows "This dashboard is being prepared" and reloads itself.
+- **Refresh cycle** per dashboard, on its own timer: count every figure (8 whole weeks + this week, or 56 days + today) → `var/pages/<slug>/sources/figures/figure_<n>.csv` (`period,count`) → `evidence sources` with `var/pages/<slug>` as the project folder (pages-base's CLI, data to `staging/`) → copy into `var/pages/<slug>/data/`, each file atomically, manifest last → `dashboard_refresh.last_refreshed_at` (service-role client) → event `dashboard.refreshed` `{figures, ms}`. Builds happen in a different folder, so a build never delays a refresh. Next start = last start + refresh_seconds − last duration (at least 1 s); cycles of one dashboard never overlap; a cycle longer than refresh_seconds writes `dashboard.refreshed` failed and logs it (Open point 3).
+- **Which dashboards get pages.** Every dashboard is counted. Evidence runs only for "wanted" dashboards (marker `var/pages/<slug>/wanted`): created through the running Service while `SAFI_EAGER_BUILD` is not `0` (default on), or whose page ticket was asked for. On start the Service queues a build for every wanted dashboard without a site. In-process tests that build the app without a PageService never build.
+- **Pages** are served at `/pages/<slug>/` only with the owner's cookie: `GET /v1/dashboards/{guid}/page-ticket` (owner only) returns a 2-minute HMAC ticket (`PAGE_TICKET_SECRET`) and `page_url`; opening it swaps the ticket for an HttpOnly, SameSite=Strict cookie on that path (1 hour) and redirects to the page without the ticket. Data and HTML are `Cache-Control: no-store`. `refresh_dashboard` over HTTP works only in test mode, for the owner, and runs one cycle now.
+- **The web app** (`packages/web/dist`) is served at `/` with SPA fallback once it is built.
+- **Known dependency:** the viewer's browser downloads DuckDB's parquet extension from `extensions.duckdb.org`; a viewer without internet access sees no figures.
+
+Live test: `npx vitest run tests/acceptance/a12-refresh-page.test.ts` (needs the stand-in, pages-base installed, Playwright Chromium and internet; the first run builds a page, about 5 minutes).
 
 ## Asking questions
 
