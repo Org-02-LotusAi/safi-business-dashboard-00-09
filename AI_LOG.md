@@ -51,3 +51,10 @@ Tests: 12 live tests (A01, A03, A04, A05, A06, A21, A17 part 1) against the stan
 
 Review fixes: get_figures from/to required; unknown business is 404; Template cache removed, create_dashboard always reads the Template with the caller token and stores a snapshot (`template`, `template_sha256`) in the dashboards row (new migration 20261212010000); get_dashboard/get_figures read the row only; repeat key answers from the stored row; recovery test (Gateway ok, insert failed, retry); A06 never prints the password; logFailure logs name/code only; Gateway 409/422 map to a titled 502.
 Local DB: `supabase db reset` then `npm run seed-users`. Tests: 78/78 for packages/service + tests/acceptance, 110/110 full suite.
+
+## 2026-12-12 - Task 6 ask_dashboard - Sonnet worker
+
+Added `packages/chat-ui-lib` (OpenUI library: Card, CardHeader, BarChart, LineChart, Series taken from react-ui's chat library; prompt script writes `packages/service/src/openui-prompt.txt`) and `packages/service/src/ask.ts`, `ask-text.ts`, `llm.ts` (`POST /v1/ask`, SSE, LiteLLM streaming with a tool loop of at most 6 model calls, the last with tools off).
+Decisions: tools call the Service's own routes with the caller's token (app.inject) so they share every check; the AI marks "not on this dashboard" with `[not-on-dashboard]`, stripped from the stream and turned into `question.refused`; `question.answered` carries `figures_used` as a count of distinct figures fetched (event data holds scalars only);
+the chart fence is `openui-lang` (own format, because lang-core inline mode tells the AI to draw nothing when asked a question); no `temperature` is sent (the model refuses temperature 0); setup-conversation Idempotency-Keys are kept per process by (person, first message, Template, business).
+Tests: 6 unit tests plus live A02 (API level), A15, A16 and pre-stream refusals (4 live tests, 1 model call each).

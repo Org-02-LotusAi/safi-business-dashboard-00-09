@@ -32,6 +32,12 @@ Json files we write that must refuse unknown fields (Templates, business descrip
 | LiteLLM (ghcr.io/berriai/litellm) | v1.103.11 | MIT | Model gateway for the standard profile (Docker image) |
 | Supabase local stack (images started by the CLI) | pinned by CLI 3.6.0 | Apache-2.0 (Postgres: PostgreSQL License) | Sign-in and the dashboard list (Docker images) |
 | fastify | 5.12.9 | MIT | HTTP server of the Service (`packages/service`) and of the dev-only Gateway stand-in (`packages/gateway-standin`) |
+| @openuidev/react-lang | 1.3.0 | MIT | OpenUI Lang parser, prompt generator and renderer (`packages/chat-ui-lib`) |
+| @openuidev/react-ui | 0.20.3 | MIT | OpenUI chart components (`packages/chat-ui-lib`) |
+| @openuidev/react-headless | 0.20.3 | MIT | Peer of `@openuidev/react-ui` |
+| react, react-dom | 19.3.1 | MIT | Peers of OpenUI (chat library, later the web app) |
+| zod | 4.6.7 | MIT | Peer of OpenUI (component schemas) |
+| zustand | 4.5.7 | MIT | Peer of `@openuidev/react-ui` |
 
 More components are added here as each task introduces them.
 
@@ -41,6 +47,13 @@ More components are added here as each task introduces them.
 This part provides `create_dashboard`, `get_dashboard`, `get_figures` and `load_sample_events` (test mode only, `SAFI_TEST_MODE=1`).
 `get_figures` with no `from`/`to` returns the eight whole weeks before this week plus the current week (Monday to the next Monday, UTC).
 Live tests: `npx vitest run tests/acceptance/a01-a06-a21-service.test.ts` (needs `npm run gateway:standin`).
+
+## Asking questions
+
+`POST /v1/ask` (`ask_dashboard`) streams server-sent events. It calls LiteLLM (`LITELLM_BASE_URL`, `LITELLM_MASTER_KEY` from `.env`, model profile `standard`) and needs the stack up.
+With a dashboard the AI has one tool, `get_figures`; with `dashboard_guid` null it can register a Template, create a dashboard and read it. An answer is plain words, then the chart as OpenUI Lang in a fenced block starting with the line ```` ```openui-lang ````.
+`packages/service/src/openui-prompt.txt` is generated from `packages/chat-ui-lib` (`npm run -w packages/chat-ui-lib prompt`, Node 22); commit it after changing the library.
+Live tests: `npx vitest run tests/acceptance/a02-a15-a16-ask.test.ts` (needs `npm run gateway:standin`; each model test calls the model once).
 
 ## Sample events
 
