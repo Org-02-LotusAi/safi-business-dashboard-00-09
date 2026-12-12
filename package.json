@@ -17,7 +17,8 @@
     "up": "bash scripts/up.sh",
     "setup-env": "node scripts/setup-env.ts",
     "bootstrap": "node --env-file=.env infra/clickhouse/bootstrap.ts",
-    "seed-users": "node --env-file=.env scripts/seed-users.ts"
+    "gateway:standin": "node --env-file=.env packages/gateway-standin/src/main.ts",
+    "seed-users":"node --env-file=.env scripts/seed-users.ts"
   },
   "devDependencies": {
     "@apidevtools/swagger-parser": "13.1.0",

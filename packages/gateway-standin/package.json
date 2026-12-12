@@ -1,0 +1,14 @@
+{
+  "name": "@safi/gateway-standin",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Dev-only stand-in for the Standard Instantiation Interface Gateway. Copyright 2026 Lotus AI Works LLC. Proprietary and confidential.",
+  "license": "UNLICENSED",
+  "type": "module",
+  "dependencies": {
+    "@supabase/supabase-js": "2.120.0",
+    "ajv": "8.20.0",
+    "ajv-formats": "3.0.1",
+    "fastify": "5.12.9"
+  }
+}
