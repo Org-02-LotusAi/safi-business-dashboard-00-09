@@ -6,19 +6,16 @@ import type { FastifyInstance } from 'fastify';
 import type { AppContext } from './app.ts';
 import { canonicalJson, sha256Hex } from './canonical.ts';
 import { businessConfig, getConfig, repoRoot, UnknownBusinessError } from './config.ts';
-import { DateRangeError, formatDay, getFigures, mondayMs, parseDay } from './counting.ts';
+import { DateRangeError, getFigures, parseDay } from './counting.ts';
 import { writeEvent } from './events.ts';
 import { GatewayError } from './gateway.ts';
 import { isGuid, uuidv7 } from './ids.ts';
 import { HttpProblem, invalid, notFound, upstreamFailed } from './problem.ts';
 import type { DashboardRow } from './store.ts';
-import { gatewayProblem, TemplateRefused } from './templates.ts';
+import { gatewayProblem, readTemplate, TemplateRefused } from './templates.ts';
 import type { DashboardTemplate } from './types.ts';
 
 const ID_RE = /^[a-z][a-z0-9]*(-[a-z0-9]+)*$/;
-const DAY_MS = 86_400_000;
-/** Default window of get_figures: this many whole weeks before the current week, plus the current week. */
-export const DEFAULT_WEEKS_BACK = 8;
 
 export interface DashboardView {
   guid: string;
@@ -32,7 +29,9 @@ export interface DashboardView {
   layout: string[][];
 }
 
-export function toDashboard(row: DashboardRow, t: DashboardTemplate, lastRefreshedAt: string | null): DashboardView {
+/** The Dashboard as the stored row says it: name, location and figures come from the row and its Template snapshot, never from a request. */
+export function toDashboard(row: DashboardRow, lastRefreshedAt: string | null): DashboardView {
+  const t = row.template;
   return {
     guid: row.instance_guid,
     name: row.name,
@@ -44,12 +43,6 @@ export function toDashboard(row: DashboardRow, t: DashboardTemplate, lastRefresh
     figures: t.figures.map((f) => ({ id: f.id, title: f.title, by: f.by })),
     layout: t.layout,
   };
-}
-
-/** Default get_figures window: [Monday 8 weeks before this week, Monday after this week). */
-export function defaultWindow(now: Date): { from: string; to: string } {
-  const monday = mondayMs(parseDay(formatDay(now.getTime())));
-  return { from: formatDay(monday - DEFAULT_WEEKS_BACK * 7 * DAY_MS), to: formatDay(monday + 7 * DAY_MS) };
 }
 
 const businessNames = new Map<string, string>();
@@ -102,17 +95,9 @@ export function registerDashboardRoutes(app: FastifyInstance, ctx: AppContext): 
   }
 
   function logFailure(e: unknown): void {
-    app.log.error({ err: e instanceof Error ? e.name : typeof e, msg: e instanceof Error ? e.message : undefined }, 'dependency failed');
-  }
-
-  async function templateOf(token: string, row: DashboardRow): Promise<DashboardTemplate> {
-    try {
-      return await ctx.templates.get(token, row.template_guid);
-    } catch (e) {
-      if (e instanceof TemplateRefused) throw upstreamFailed('The dashboard’s Template can no longer be read.');
-      if (e instanceof GatewayError) throw gatewayProblem(e);
-      throw e;
-    }
+    // Name and code only: a message can carry a request value or a secret.
+    const code = (e as { code?: unknown } | null)?.code;
+    app.log.error({ err: e instanceof Error ? e.name : typeof e, ...(typeof code === 'string' ? { code } : {}) }, 'dependency failed');
   }
 
   // ---- create_dashboard ----
@@ -145,21 +130,19 @@ export function registerDashboardRoutes(app: FastifyInstance, ctx: AppContext): 
 
     let template: DashboardTemplate;
     try {
-      template = await ctx.templates.get(token, body.template_guid);
+      template = await readTemplate(deps.gateway, token, body.template_guid);
     } catch (e) {
       if (e instanceof TemplateRefused) {
         const p = e.problem;
         return refuse(new HttpProblem(400, p.type, p.title, p.errors), e.figures);
       }
-      throw gatewayProblem(e);
+      if (e instanceof GatewayError) throw gatewayProblem(e);
+      throw e;
     }
 
     const business = body.business ?? template.business;
     if (!Object.hasOwn(getConfig().businesses, business)) {
-      return refuse(
-        invalid('The business is not one this Service is configured for.', [{ path: '/business', message: 'is not a configured business' }]),
-        template.figures.length,
-      );
+      return refuse(new HttpProblem(404, 'not-found', 'The business is not one this Service is configured for.'), template.figures.length);
     }
 
     const configuration = { business, template_guid: body.template_guid, refresh_seconds: template.refresh_seconds };
@@ -188,6 +171,8 @@ export function registerDashboardRoutes(app: FastifyInstance, ctx: AppContext): 
         name: inst.name,
         location: inst.location,
         refresh_seconds: template.refresh_seconds,
+        template,
+        template_sha256: sha256Hex(canonicalJson(template)),
       });
     } catch (e) {
       logFailure(e);
@@ -213,7 +198,7 @@ export function registerDashboardRoutes(app: FastifyInstance, ctx: AppContext): 
       }
     }
 
-    const view = toDashboard(saved.row, template, saved.created ? null : await lastRefreshed(token, saved.row));
+    const view = toDashboard(saved.row, saved.created ? null : await lastRefreshed(token, saved.row));
     return reply.code(registered.status === 201 && saved.created ? 201 : 200).send(view);
   });
 
@@ -230,15 +215,14 @@ export function registerDashboardRoutes(app: FastifyInstance, ctx: AppContext): 
   app.get('/v1/dashboards/:dashboard_guid', async (req, reply) => {
     const { token } = await ctx.requireUser(req);
     const row = await ownDashboard(token, (req.params as { dashboard_guid: string }).dashboard_guid);
-    const template = await templateOf(token, row);
-    return reply.code(200).send(toDashboard(row, template, await lastRefreshed(token, row)));
+    return reply.code(200).send(toDashboard(row, await lastRefreshed(token, row)));
   });
 
   // ---- get_figures ----
   app.get('/v1/dashboards/:dashboard_guid/figures', async (req, reply) => {
     const { token } = await ctx.requireUser(req);
     const row = await ownDashboard(token, (req.params as { dashboard_guid: string }).dashboard_guid);
-    const template = await templateOf(token, row);
+    const template = row.template;
     const q = req.query as Record<string, string | string[] | undefined>;
 
     const errors: { path: string; message: string }[] = [];
@@ -263,19 +247,20 @@ export function registerDashboardRoutes(app: FastifyInstance, ctx: AppContext): 
       wanted = [...new Set(ids)].map((id) => byId.get(id)!);
     }
 
-    const def = defaultWindow(deps.now());
-    const from = one('from') ?? def.from;
-    const to = one('to') ?? def.to;
+    const from = one('from');
+    const to = one('to');
+    if (from === undefined) errors.push({ path: '/from', message: 'is required' });
+    if (to === undefined) errors.push({ path: '/to', message: 'is required' });
     if (errors.length > 0) throw invalid('The request does not match its schema.', errors);
     try {
-      if (parseDay(to) <= parseDay(from)) throw new DateRangeError('"to" must be after "from"');
+      if (parseDay(to!) <= parseDay(from!)) throw new DateRangeError('"to" must be after "from"');
     } catch (e) {
       if (e instanceof DateRangeError) throw invalid(e.message, [{ path: '/from', message: e.message }]);
       throw e;
     }
 
     try {
-      const figures = await getFigures(row.business, wanted, from, to);
+      const figures = await getFigures(row.business, wanted, from!, to!);
       return reply.code(200).send({ dashboard_guid: row.instance_guid, from, to, figures });
     } catch (e) {
       if (e instanceof DateRangeError) throw invalid(e.message, [{ path: '/from', message: e.message }]);

@@ -3,6 +3,7 @@
 // caller's own access token, so row-level security decides who sees what (owner only). Part B adds the service-role client
 // (dashboard_refresh writes, the timer's read of every dashboard) beside forCaller().
 import { createClient, type SupabaseClient } from '@supabase/supabase-js';
+import type { DashboardTemplate } from './types.ts';
 
 export interface DashboardRow {
   instance_guid: string;
@@ -13,12 +14,16 @@ export interface DashboardRow {
   name: string;
   location: string;
   refresh_seconds: number;
+  /** The checked Template exactly as registered at creation (a snapshot; the row is immutable). */
+  template: DashboardTemplate;
+  /** SHA-256 hex of the RFC 8785 canonical JSON of `template`. */
+  template_sha256: string;
   created_at: string;
 }
 
 export type NewDashboardRow = Omit<DashboardRow, 'owner_id' | 'created_at'>;
 
-const COLUMNS = 'instance_guid, owner_id, template_guid, business, slug, name, location, refresh_seconds, created_at';
+const COLUMNS = 'instance_guid, owner_id, template_guid, business, slug, name, location, refresh_seconds, template, template_sha256, created_at';
 
 /** Supabase failed in a way that is not "no such row". */
 export class StoreError extends Error {

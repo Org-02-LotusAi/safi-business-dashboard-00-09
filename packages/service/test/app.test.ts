@@ -3,8 +3,10 @@
 // and the Problem shape. The live behaviour is in tests/acceptance/a01-a06-a21-service.test.ts.
 import { describe, expect, it } from 'vitest';
 import { redact } from '../src/app.ts';
-import { defaultWindow, instanceName } from '../src/dashboards.ts';
+import { instanceName } from '../src/dashboards.ts';
+import { GatewayError } from '../src/gateway.ts';
 import { HttpProblem } from '../src/problem.ts';
+import { gatewayProblem } from '../src/templates.ts';
 import type { DashboardTemplate } from '../src/types.ts';
 import { loadDotEnvIntoProcess } from '../../../tests/helpers/env.ts';
 
@@ -19,14 +21,6 @@ describe('log redaction', () => {
       nested: { apiKey: '[redacted]', Authorization: '[redacted]', list: [{ token: '[redacted]', ok: 1 }] },
       secret_value: '[redacted]',
     });
-  });
-});
-
-describe('default get_figures window', () => {
-  it('is the Monday eight weeks back to the Monday after the current week', () => {
-    expect(defaultWindow(new Date('2026-12-12T10:00:00Z'))).toEqual({ from: '2026-10-12', to: '2026-12-14' }); // Saturday; week of 2026-12-07
-    expect(defaultWindow(new Date('2026-12-07T00:00:00Z'))).toEqual({ from: '2026-10-12', to: '2026-12-14' }); // Monday
-    expect(defaultWindow(new Date('2026-12-13T23:59:59Z'))).toEqual({ from: '2026-10-12', to: '2026-12-14' }); // Sunday
   });
 });
 
@@ -47,5 +41,18 @@ describe('HttpProblem', () => {
   it('has the contract shape and omits empty errors', () => {
     expect(new HttpProblem(404, 'not-found', 'No such dashboard.').body()).toEqual({ type: 'not-found', title: 'No such dashboard.', status: 404 });
     expect(new HttpProblem(400, 'invalid-request', 'Bad.', [{ path: '/a', message: 'm' }]).body().errors).toEqual([{ path: '/a', message: 'm' }]);
+  });
+});
+
+describe('gatewayProblem', () => {
+  it('maps an unexpected 409 or 422 to a 502 upstream-failed that names the status and echoes no body', () => {
+    for (const status of [409, 422]) {
+      const p = gatewayProblem(new GatewayError(status, null, 'SECRET-BODY-TEXT', [{ path: '/x', message: 'SECRET-BODY-TEXT' }]));
+      expect([p.status, p.type]).toEqual([502, 'upstream-failed']);
+      expect(p.title).toContain(String(status));
+      expect(JSON.stringify(p.body()).includes('SECRET-BODY-TEXT')).toBe(false);
+    }
+    expect(gatewayProblem(new GatewayError(500, null, 'x')).title).toContain('500');
+    expect(gatewayProblem(new GatewayError(404, 'not-found', 'No such template.')).status).toBe(404);
   });
 });

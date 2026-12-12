@@ -9,7 +9,6 @@ import type { GatewayClient } from './gateway.ts';
 import { HttpProblem, invalid } from './problem.ts';
 import { loadSampleEvents, TestModeOnlyError } from './sample.ts';
 import type { DashboardStore } from './store.ts';
-import { TemplateSource } from './templates.ts';
 
 export interface AppDeps {
   authenticate: Authenticate;
@@ -33,7 +32,6 @@ export interface ResolvedDeps extends AppDeps {
 /** What every route module gets. */
 export interface AppContext {
   deps: ResolvedDeps;
-  templates: TemplateSource;
   /** The signed-in caller: their bearer token (forwarded unchanged to the Gateway and Supabase) and user id. Throws 401. */
   requireUser(req: FastifyRequest): Promise<{ token: string; userId: string }>;
 }
@@ -77,7 +75,6 @@ export function buildApp(deps: AppDeps): { app: FastifyInstance; ctx: AppContext
 
   const ctx: AppContext = {
     deps: resolved,
-    templates: new TemplateSource(resolved.gateway),
     async requireUser(req) {
       const auth = req.headers.authorization;
       const token = typeof auth === 'string' ? /^Bearer\s+(\S+)$/i.exec(auth)?.[1] : undefined;

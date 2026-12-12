@@ -1,6 +1,7 @@
 // Copyright 2026 Lotus AI Works LLC. Proprietary and confidential.
 // Reads a Dashboard Template through the Gateway (get_template) with the caller's token, checks it again with checkTemplate,
-// and keeps the checked Template in memory by GUID. A Template is immutable (a changed Template is a new GUID), so the cache never goes stale.
+// No cache: every create_dashboard reads the Template with the caller's own token, so the Gateway always decides who may see it.
+// The checked Template is then stored as a snapshot in the dashboard row (store.ts).
 import { GatewayError, type GatewayClient } from './gateway.ts';
 import { HttpProblem, type ProblemType } from './problem.ts';
 import { checkTemplate } from './template.ts';
@@ -32,29 +33,24 @@ export function gatewayProblem(e: unknown): HttpProblem {
       return new HttpProblem(403, 'not-allowed', e.title);
     case 404:
       return new HttpProblem(404, 'not-found', e.title);
+    case 409:
+    case 422:
+      // The Service does not expect these from the Gateway for the calls it makes; say so without echoing the body.
+      return new HttpProblem(502, 'upstream-failed', `The Gateway refused the request with an unexpected status (${e.status}).`);
+    case 0:
+      return new HttpProblem(502, 'upstream-failed', 'The Gateway could not be reached or its answer could not be understood.');
     default:
-      return new HttpProblem(502, 'upstream-failed', 'The Gateway failed or could not be reached.');
+      return new HttpProblem(502, 'upstream-failed', `The Gateway failed (status ${e.status}).`);
   }
 }
 
-export class TemplateSource {
-  readonly #gateway: GatewayClient;
-  readonly #cache = new Map<string, DashboardTemplate>();
-  constructor(gateway: GatewayClient) {
-    this.#gateway = gateway;
+/** The checked Template, read with the caller's token. Throws GatewayError (Gateway refused or unreachable) or TemplateRefused (fails our checks). */
+export async function readTemplate(gateway: GatewayClient, token: string, guid: string): Promise<DashboardTemplate> {
+  const record = await gateway.getTemplate(token, guid);
+  const checked = checkTemplate(record.template);
+  if (!checked.ok) {
+    const t = record.template as { figures?: unknown } | null;
+    throw new TemplateRefused(checked.problem, Array.isArray(t?.figures) ? t.figures.length : 0);
   }
-
-  /** The checked Template. Throws GatewayError (Gateway refused or unreachable) or TemplateRefused (fails our checks). */
-  async get(token: string, guid: string): Promise<DashboardTemplate> {
-    const hit = this.#cache.get(guid);
-    if (hit) return hit;
-    const record = await this.#gateway.getTemplate(token, guid);
-    const checked = checkTemplate(record.template);
-    if (!checked.ok) {
-      const t = record.template as { figures?: unknown } | null;
-      throw new TemplateRefused(checked.problem, Array.isArray(t?.figures) ? t.figures.length : 0);
-    }
-    this.#cache.set(guid, checked.template);
-    return checked.template;
-  }
+  return checked.template;
 }

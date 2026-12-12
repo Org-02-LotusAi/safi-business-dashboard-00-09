@@ -46,3 +46,8 @@ Built the Service HTTP (Fastify 5.12.9, port 8180, `npm run service`) in `packag
 Decisions: a repeat Idempotency-Key returns 200 and the stored row and writes no second event; refusals after the Template is read also write `dashboard.created` refused {figures, reason}; an unknown business is 400 invalid-request;
 `get_figures` defaults from/to to eight whole weeks plus the current week; logs keep only method, path, id and status and redact secret-looking keys.
 Tests: 12 live tests (A01, A03, A04, A05, A06, A21, A17 part 1) against the stand-in Gateway, Supabase and ClickHouse, plus 5 unit tests. Part B (refresh, pages, page-ticket, static) is not done.
+
+## 2026-12-12 - Task 5 part A fix round 1 - Sonnet worker
+
+Review fixes: get_figures from/to required; unknown business is 404; Template cache removed, create_dashboard always reads the Template with the caller token and stores a snapshot (`template`, `template_sha256`) in the dashboards row (new migration 20261212010000); get_dashboard/get_figures read the row only; repeat key answers from the stored row; recovery test (Gateway ok, insert failed, retry); A06 never prints the password; logFailure logs name/code only; Gateway 409/422 map to a titled 502.
+Local DB: `supabase db reset` then `npm run seed-users`. Tests: 78/78 for packages/service + tests/acceptance, 110/110 full suite.

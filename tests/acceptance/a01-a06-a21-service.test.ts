@@ -13,9 +13,9 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { buildApp } from '../../packages/service/src/app.ts';
 import { supabaseAuthenticator } from '../../packages/service/src/auth.ts';
 import { canonicalJson, sha256Hex } from '../../packages/service/src/canonical.ts';
-import { HttpGatewayClient, type GatewayClient, type TemplateRecord } from '../../packages/service/src/gateway.ts';
+import { GatewayError, HttpGatewayClient, type GatewayClient, type TemplateRecord } from '../../packages/service/src/gateway.ts';
 import { uuidv7 } from '../../packages/service/src/ids.ts';
-import { SupabaseDashboardStore } from '../../packages/service/src/store.ts';
+import { StoreError, SupabaseDashboardStore, type DashboardStore } from '../../packages/service/src/store.ts';
 import { env, loadDotEnvIntoProcess, repoRoot } from '../helpers/env.ts';
 
 loadDotEnvIntoProcess();
@@ -27,6 +27,16 @@ const PUBLIC_URL = 'http://127.0.0.1:8180';
 
 const lotusTemplate = JSON.parse(readFileSync(resolve(repoRoot, 'spec', 'lotus-dashboard.dashboard-template.json'), 'utf8')) as Record<string, any>;
 const templateSchema = JSON.parse(readFileSync(resolve(repoRoot, 'spec', 'dashboard-template.schema.json'), 'utf8')) as Record<string, unknown>;
+
+/** The window the sample events cover: eight whole weeks before this week and the current week (from and to are required). */
+function weekWindow(now = new Date()): string {
+  const day = 86_400_000;
+  const d = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate()));
+  const monday = d.getTime() - ((d.getUTCDay() + 6) % 7) * day;
+  const f = (ms: number): string => new Date(ms).toISOString().slice(0, 10);
+  return `from=${f(monday - 56 * day)}&to=${f(monday + 7 * day)}`;
+}
+const WINDOW = weekWindow();
 
 const gateway = new HttpGatewayClient(GATEWAY);
 const store = new SupabaseDashboardStore(SUPABASE_URL, ANON);
@@ -181,6 +191,85 @@ describe('A03: the same Idempotency-Key makes one dashboard', () => {
   });
 });
 
+describe('A03 (stored row wins): a repeat answers from the stored row, not the new body', () => {
+  it('same key with a different business returns the original dashboard unchanged', async () => {
+    const again = await call(app, 'POST', '/v1/dashboards', tester.token, { template_guid: lotusRecord.guid, business: 'harbour-kettles' }, firstKey);
+    expect(again.status).toBe(200);
+    expect(again.json).toEqual(first);
+    expect(again.json.business).toBe('lotus-ai-works');
+  });
+
+  it('recovery: the Gateway stored the Instance but the Supabase insert failed; a retry with the same key stores the row once', async () => {
+    let inserts = 0;
+    const failingStore: DashboardStore = {
+      forCaller: (token) => {
+        const real = store.forCaller(token);
+        return {
+          ...real,
+          insertOrGet: async (row) => {
+            inserts += 1;
+            if (inserts === 1) throw new StoreError('saving a dashboard failed', 'injected');
+            return real.insertOrGet(row);
+          },
+        };
+      },
+    };
+    const { app: a } = buildApp({ authenticate, gateway, store: failingStore, publicUrl: PUBLIC_URL, logger: false });
+    const key = uuidv7();
+    const body = { template_guid: lotusRecord.guid };
+    const failed = await call(a, 'POST', '/v1/dashboards', tester.token, body, key);
+    expectProblem(failed, 502, 'upstream-failed');
+    const retry = await call(a, 'POST', '/v1/dashboards', tester.token, body, key);
+    expect([200, 201]).toContain(retry.status);
+    expectDashboardShape(retry.json);
+    expect(retry.json.location).toBe(`${PUBLIC_URL}/d/${key}`);
+    const { data, error } = await service.from('dashboards').select('instance_guid, template_sha256, template').eq('instance_guid', retry.json.guid);
+    expect(error).toBeNull();
+    expect(data).toHaveLength(1);
+    expect(data![0]!.template_sha256).toBe(sha256Hex(canonicalJson(data![0]!.template)));
+    expect(await createdEvents(retry.json.guid)).toHaveLength(1);
+    const third = await call(a, 'POST', '/v1/dashboards', tester.token, body, key);
+    expect(third.status).toBe(200);
+    expect(third.json).toEqual(retry.json);
+    await a.close();
+  });
+
+  it('get_dashboard and get_figures make no Gateway call (the snapshot is in the row)', async () => {
+    let calls = 0;
+    const counting: GatewayClient = {
+      getTemplate: async (...a) => (calls++, gateway.getTemplate(...a)),
+      registerTemplate: async (...a) => (calls++, gateway.registerTemplate(...a)),
+      registerInstance: async (...a) => (calls++, gateway.registerInstance(...a)),
+      getInstance: async (...a) => (calls++, gateway.getInstance(...a)),
+    };
+    const { app: a } = buildApp({ authenticate, gateway: counting, store, publicUrl: PUBLIC_URL, logger: false });
+    expect((await call(a, 'GET', `/v1/dashboards/${first.guid}`, tester.token)).json).toEqual(first);
+    expect((await call(a, 'GET', `/v1/dashboards/${first.guid}/figures?${WINDOW}`, tester.token)).status).toBe(200);
+    expect(calls).toBe(0);
+    await a.close();
+  });
+
+  it('create_dashboard asks the Gateway with the caller token every time: after one user created from a Template, a user the Gateway refuses is still refused (no cache)', async () => {
+    const tokens: string[] = [];
+    const refusing: GatewayClient = {
+      ...gateway,
+      getTemplate: async (token, guid) => {
+        tokens.push(token);
+        if (token === second.token) throw new GatewayError(403, 'not-allowed', 'You may not read this Template.');
+        return gateway.getTemplate(token, guid);
+      },
+      registerTemplate: (t, k, b) => gateway.registerTemplate(t, k, b),
+      registerInstance: (t, k, b) => gateway.registerInstance(t, k, b),
+      getInstance: (t, g) => gateway.getInstance(t, g),
+    };
+    const { app: a } = buildApp({ authenticate, gateway: refusing, store, publicUrl: PUBLIC_URL, logger: false });
+    expect((await call(a, 'POST', '/v1/dashboards', tester.token, { template_guid: lotusRecord.guid }, uuidv7())).status).toBe(201);
+    expectProblem(await call(a, 'POST', '/v1/dashboards', second.token, { template_guid: lotusRecord.guid }, uuidv7()), 403, 'not-allowed');
+    expect(tokens).toEqual([tester.token, second.token]);
+    await a.close();
+  });
+});
+
 describe('A04: a new Template version leaves the first dashboard alone', () => {
   it('the seven-figure Template makes a seven-figure dashboard; the first still shows six', async () => {
     const seven = structuredClone(lotusTemplate);
@@ -195,7 +284,7 @@ describe('A04: a new Template version leaves the first dashboard alone', () => {
 
     const old = await call(app, 'GET', `/v1/dashboards/${first.guid}`, tester.token);
     expect(old.json.figures).toHaveLength(6);
-    const fig = await call(app, 'GET', `/v1/dashboards/${first.guid}/figures`, tester.token);
+    const fig = await call(app, 'GET', `/v1/dashboards/${first.guid}/figures?${WINDOW}`, tester.token);
     expect(fig.status).toBe(200);
     expect(fig.json.figures).toHaveLength(6);
     const fresh = await call(app, 'GET', `/v1/dashboards/${res.json.guid}/figures?figures=won&from=2026-01-05&to=2026-01-12`, tester.token);
@@ -229,7 +318,7 @@ describe('A06: a Template that holds a ClickHouse password is refused', () => {
       .then(() => null, (e: any) => e);
     expect(err).not.toBeNull();
     expect([err.status, err.problemType]).toEqual([400, 'secret-found']);
-    expect(JSON.stringify(err.errors) + err.title).not.toContain(password);
+    expect((JSON.stringify(err.errors) + err.title).includes(password)).toBe(false);
   });
 
   it('create_dashboard refuses it on its own check, registers no Instance, and writes a refused event', async () => {
@@ -247,7 +336,7 @@ describe('A06: a Template that holds a ClickHouse password is refused', () => {
     const { app: a } = buildApp({ authenticate, gateway: stub, store, publicUrl: PUBLIC_URL, logger: false });
     const r = await call(a, 'POST', '/v1/dashboards', tester.token, { template_guid: record.guid }, uuidv7());
     expectProblem(r, 400, 'secret-found');
-    expect(r.text).not.toContain(password);
+    expect(r.text.includes(password)).toBe(false);
     expect(registered).toBe(0);
     const rs = await eventsReader.query({
       query: `SELECT outcome, data FROM events WHERE name = 'dashboard.created' AND template_guid = {g:UUID}`,
@@ -272,7 +361,7 @@ describe('A21: every refusal is one Problem shape', () => {
     expectProblem(await call(app, 'POST', '/v1/dashboards', null, { template_guid: lotusRecord.guid }, uuidv7()), 401, 'not-signed-in');
     expectProblem(await call(app, 'POST', '/v1/dashboards', tester.token, { template_guid: uuidv7() }, uuidv7()), 404, 'not-found');
     const unknownBusiness = await createDashboard(lotusRecord.guid, tester.token, uuidv7(), 'no-such-business');
-    expectProblem(unknownBusiness.res, 400, 'invalid-request');
+    expectProblem(unknownBusiness.res, 404, 'not-found');
 
     const record: TemplateRecord = { ...lotusRecord, guid: uuidv7(), template: { ...lotusTemplate, layout: [['visits', 'proposls']] } };
     const stub: GatewayClient = {
@@ -297,6 +386,11 @@ describe('A21: every refusal is one Problem shape', () => {
     expectProblem(await call(app, 'GET', `${base}?from=2026-12-14&to=2026-12-07`, tester.token), 400, 'invalid-request');
     expectProblem(await call(app, 'GET', `${base}?from=2026-02-30&to=2026-12-07`, tester.token), 400, 'invalid-request');
     expectProblem(await call(app, 'GET', `${base}?from=yesterday`, tester.token), 400, 'invalid-request');
+    const noFrom = await call(app, 'GET', `${base}?to=2026-12-07`, tester.token);
+    expectProblem(noFrom, 400, 'invalid-request');
+    expect(noFrom.json.errors.map((e: any) => e.path)).toEqual(['/from']);
+    expectProblem(await call(app, 'GET', `${base}?from=2026-12-07`, tester.token), 400, 'invalid-request');
+    expectProblem(await call(app, 'GET', base, tester.token), 400, 'invalid-request');
     expectProblem(await call(app, 'GET', `${base}?figures=BAD%20ID`, tester.token), 400, 'invalid-request');
     expectProblem(await call(app, 'GET', `${base}?from=2020-01-01&to=2026-12-07`, tester.token), 400, 'invalid-request');
   });
@@ -323,7 +417,7 @@ describe('A17 (part 1): a dashboard shows its own business', () => {
     expect(lot.json.weeks).toHaveLength(8);
     expect(har.json.figures.length).toBe(7); // six Template figures plus "won"
 
-    const lotusFigs = await call(app, 'GET', `/v1/dashboards/${first.guid}/figures`, tester.token);
+    const lotusFigs = await call(app, 'GET', `/v1/dashboards/${first.guid}/figures?${WINDOW}`, tester.token);
     expect(lotusFigs.status).toBe(200);
     expect(lotusFigs.json.figures).toHaveLength(6);
     for (const row of lot.json.figures) {
@@ -337,7 +431,7 @@ describe('A17 (part 1): a dashboard shows its own business', () => {
     expect(harbour.res.status).toBe(201);
     expect(harbour.res.json.business).toBe('harbour-kettles');
     expect(harbour.res.json.name).toBe(`${lotusTemplate.name} — Harbour Kettles`);
-    const hf = await call(app, 'GET', `/v1/dashboards/${harbour.res.json.guid}/figures`, tester.token);
+    const hf = await call(app, 'GET', `/v1/dashboards/${harbour.res.json.guid}/figures?${WINDOW}`, tester.token);
     expect(hf.status).toBe(200);
     for (const row of har.json.figures) {
       const f = hf.json.figures.find((x: any) => x.id === row.id);
