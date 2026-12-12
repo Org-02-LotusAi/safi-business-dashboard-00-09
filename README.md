@@ -23,7 +23,7 @@ Json files we write that must refuse unknown fields (Templates, business descrip
 | ajv | 8.20.0 | MIT | JSON Schema validation (Draft 2020-12) |
 | ajv-formats | 3.0.1 | MIT | Formats for Ajv |
 | typescript | 7.0.2 | Apache-2.0 | Type checking (dev) |
-| @clickhouse/client | 1.26.0 | Apache-2.0 | ClickHouse client for the bootstrap and tests |
+| @clickhouse/client | 1.26.0 | Apache-2.0 | ClickHouse client for the bootstrap, tests and the Service (`packages/service`: counting, events, sample events) |
 | @supabase/supabase-js | 2.120.0 | MIT | Supabase client (seed-users, later the Service) |
 | supabase (CLI) | 3.6.0 | MIT | Runs the local Supabase stack (dev) |
 | vitest | 5.1.2 | MIT | Test runner (dev) |
@@ -34,3 +34,11 @@ Json files we write that must refuse unknown fields (Templates, business descrip
 | fastify | 5.12.9 | MIT | HTTP server of the dev-only Gateway stand-in (`packages/gateway-standin`) |
 
 More components are added here as each task introduces them.
+
+## Sample events
+
+`npm run sample-events` (Node 22, stack up, `.env` present) truncates and rewrites both business `events` tables with the deterministic
+sample events of `docs/plan.md` D10, prints the table of ok counts (figure by week) for each business and writes it to `var/sample-counts.json`.
+Running the script is itself the test-mode act (it sets `SAFI_TEST_MODE=1` for its own process only); the Service refuses `loadSampleEvents`
+otherwise. It uses the `sample_writer` ClickHouse user, which `infra/clickhouse/bootstrap.ts` grants INSERT and TRUNCATE on the two business `events` tables and nothing else.
+Read users never hold a write right. Re-run `npm run bootstrap` once after updating so `sample_writer` gets TRUNCATE.

@@ -25,3 +25,8 @@ export function env(name: string): string {
   if (v === undefined || v === '') throw new Error(`${name} is not set in .env`);
   return v;
 }
+
+/** Copy every .env variable that is not already in the process environment into process.env (for code that reads process.env). */
+export function loadDotEnvIntoProcess(): void {
+  for (const [k, v] of load()) if (process.env[k] === undefined) process.env[k] = v;
+}

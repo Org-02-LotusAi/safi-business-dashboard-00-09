@@ -29,3 +29,12 @@ Built the dev-only Gateway stand-in `packages/gateway-standin` (Fastify 5.12.9, 
 Decisions: the stand-in has its own RFC 8785, UUID v7 and secret-check code (the Service writes its own in Task 4); request shapes are transcribed into Ajv 2020 schemas;
 a repeated Idempotency-Key (per owner and operation) is answered before the body is validated; Node's type stripping forbids TypeScript parameter properties, so none are used.
 Tests: 28 unit tests plus a live test that signs in the two seeded users against Supabase.
+
+## 2026-12-12 - Task 4 - Sonnet worker
+
+Built the Service core in `packages/service/src`: `config.ts` (businesses.json + env, fails loudly, `SAFI_BUSINESSES_FILE` override for tests), `clickhouse.ts` (one read-only client per business, the events writer, the sample writer),
+`counting.ts` (D3 query text fixed, every value a parameter; zero-fill by day or Monday-labelled week), `template.ts` (secret check, schema, repeated figure IDs, layout-names-nothing),
+`events.ts` (D7: Ajv against `spec/event.schema.json`, then insert as `safi_dashboard_writer`), `sample.ts` + `scripts/sample-events.ts` (D10), and the service's own `canonical.ts`, `ids.ts`, `secrets.ts`.
+Decisions: `sample_writer` gets TRUNCATE on the two business events tables (bootstrap extended) instead of putting admin credentials in the Service process; a test-mode guard stays in `loadSampleEvents`.
+A22 creates a throwaway database and read-only user (`biz_empty_test`, `dash_empty_test`) from the test and points the Service at a temporary businesses file, then drops them; `config/businesses.json` is untouched.
+Tests: 31 unit tests plus live tests for A11 (function level), A13, A14, A19, A22 and writeEvent.
