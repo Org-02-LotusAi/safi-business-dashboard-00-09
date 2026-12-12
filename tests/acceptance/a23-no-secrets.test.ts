@@ -19,7 +19,8 @@ const secrets = envSecrets();
 const report = (hits: { file: string; secrets: number }[]): string => `${hits.length} file(s) hold a secret value: ${JSON.stringify(hits)}`;
 const underVar = (...parts: string[]): string[] => walk(resolve(repoRoot, 'var', ...parts));
 
-describe('A23: no secrets', () => {
+// Scanning hundreds of megabytes on Windows with real-time protection can be slow: generous timeouts.
+describe('A23: no secrets', { timeout: 10 * 60_000 }, () => {
   it('the scan has secrets to look for, and it finds one planted in a file (positive control)', () => {
     expect(secrets.length).toBeGreaterThanOrEqual(8);
     const dir = mkdtempSync(join(tmpdir(), 'a23-'));

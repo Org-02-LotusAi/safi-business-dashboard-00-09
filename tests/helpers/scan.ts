@@ -45,7 +45,13 @@ export function scanFiles(files: string[], secrets: Secret[]): { file: string; s
   const needles = secrets.map((s) => Buffer.from(s.value, 'utf8'));
   const hits: { file: string; secrets: number }[] = [];
   for (const f of files) {
-    const data = readFileSync(f);
+    let data: Buffer;
+    try {
+      data = readFileSync(f);
+    } catch (e) {
+      if ((e as NodeJS.ErrnoException).code === 'ENOENT') continue; // a temporary file (a lock, a staging file) that went away since the listing
+      throw e;
+    }
     const n = needles.filter((needle) => data.includes(needle)).length;
     if (n > 0) hits.push({ file: relative(repoRoot, f).split(sep).join('/'), secrets: n });
   }

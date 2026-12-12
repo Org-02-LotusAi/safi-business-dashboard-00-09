@@ -51,22 +51,25 @@ test('A10: six figures in two rows of three, in Template order', async ({ page }
   expect(template.figures).toHaveLength(6);
   expect(template.layout.map((r) => r.length)).toEqual([3, 3]);
   const titleOf = new Map(template.figures.map((f) => [f.id, f.title]));
-  const boxes: { x: number; y: number }[][] = [];
-  for (const row of template.layout) {
-    const rowBoxes: { x: number; y: number }[] = [];
-    for (const id of row) {
-      const box = await containerOf(frame, id).getByText(titleOf.get(id)!, { exact: true }).first().boundingBox();
-      expect(box, `figure ${id} is on the page`).not.toBeNull();
-      rowBoxes.push({ x: box!.x, y: box!.y });
+  // The web app reloads the page when a refresh has finished (every refresh_seconds), so a read that lands in a reload is repeated.
+  await expect(async () => {
+    const boxes: { x: number; y: number }[][] = [];
+    for (const row of template.layout) {
+      const rowBoxes: { x: number; y: number }[] = [];
+      for (const id of row) {
+        const box = await containerOf(frame, id).getByText(titleOf.get(id)!, { exact: true }).first().boundingBox({ timeout: 5000 });
+        expect(box, `figure ${id} is on the page`).not.toBeNull();
+        rowBoxes.push({ x: box!.x, y: box!.y });
+      }
+      boxes.push(rowBoxes);
     }
-    boxes.push(rowBoxes);
-  }
-  for (const row of boxes) {
-    expect(Math.max(...row.map((b) => b.y)) - Math.min(...row.map((b) => b.y))).toBeLessThan(8);
-    expect(row[0]!.x).toBeLessThan(row[1]!.x);
-    expect(row[1]!.x).toBeLessThan(row[2]!.x);
-  }
-  expect(boxes[1]![0]!.y).toBeGreaterThan(boxes[0]![0]!.y + 20);
+    for (const row of boxes) {
+      expect(Math.max(...row.map((b) => b.y)) - Math.min(...row.map((b) => b.y))).toBeLessThan(8);
+      expect(row[0]!.x).toBeLessThan(row[1]!.x);
+      expect(row[1]!.x).toBeLessThan(row[2]!.x);
+    }
+    expect(boxes[1]![0]!.y).toBeGreaterThan(boxes[0]![0]!.y + 20);
+  }).toPass({ timeout: 120_000 });
 });
 
 test('A11: every figure over 8 weeks equals var/sample-counts.json', async ({ page }) => {
@@ -78,9 +81,11 @@ test('A11: every figure over 8 weeks equals var/sample-counts.json', async ({ pa
     const expected = table!.rows.find((r) => r.figure_id === id);
     expect(expected, `sample counts for figure ${id}`).toBeDefined();
     // Each figure's container holds one data table of all periods (period, count); rows are matched by week label (the Monday date), never by position.
-    await expect.poll(async () => (await figureRows(containerOf(frame, id))).size, { timeout: 60_000 }).toBeGreaterThanOrEqual(table!.weeks.length);
-    const countByWeek = await figureRows(containerOf(frame, id));
-    const byWeek = table!.weeks.map((week) => countByWeek.get(week));
-    expect(byWeek, `figure ${id}`).toEqual(expected!.counts);
+    // A read that lands in a page reload (after a refresh) is repeated.
+    await expect(async () => {
+      await expect.poll(async () => (await figureRows(containerOf(frame, id))).size, { timeout: 30_000 }).toBeGreaterThanOrEqual(table!.weeks.length);
+      const countByWeek = await figureRows(containerOf(frame, id));
+      expect(table!.weeks.map((week) => countByWeek.get(week)), `figure ${id}`).toEqual(expected!.counts);
+    }).toPass({ timeout: 120_000 });
   }
 });
