@@ -7,11 +7,11 @@ import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { buildApp } from '../src/app.ts';
 import type { EvidenceRunner, RunOptions } from '../src/evidence.ts';
-import { syncData } from '../src/evidence.ts';
+import { syncData, withFileLock } from '../src/evidence.ts';
 import { figureCsv, pageMarkdown, pageText } from '../src/page-gen.ts';
 import { safeRest } from '../src/page-routes.ts';
-import { PageService } from '../src/pages.ts';
-import { MIN_DELAY_MS, nextDelayMs, overran, pageWindow } from '../src/schedule.ts';
+import { PageService, RefreshFailed } from '../src/pages.ts';
+import { MIN_DELAY_MS, nextDelayMs, overran, pageWindow, RENDER_MARGIN_S, targetStalenessMs } from '../src/schedule.ts';
 import type { DashboardRow, DashboardStore, RefreshStore } from '../src/store.ts';
 import { signTicket, verifyTicket } from '../src/ticket.ts';
 import type { DashboardTemplate, Figure } from '../src/types.ts';
@@ -30,17 +30,24 @@ const ABCD: DashboardTemplate = {
 };
 
 describe('refresh timing', () => {
-  it('starts the next cycle at last start + refresh − last duration, at least one second away', () => {
-    // started at 0, took 10 s, refresh 60 s: next start at 50 s, now is 10 s → 40 s away
-    expect(nextDelayMs(0, 10_000, 60, 10_000)).toBe(40_000);
-    expect(nextDelayMs(1_000, 0, 60, 1_000)).toBe(60_000);
-    // a cycle as long as the refresh (or longer) means: start again almost at once
-    expect(nextDelayMs(0, 60_000, 60, 60_000)).toBe(MIN_DELAY_MS);
+  it('targets staleness refresh_seconds − RENDER_MARGIN_S, at least one second away', () => {
+    expect(RENDER_MARGIN_S).toBe(10);
+    expect(targetStalenessMs(60)).toBe(50_000);
+    expect(targetStalenessMs(11)).toBe(1000);
+    expect(targetStalenessMs(5)).toBe(MIN_DELAY_MS); // never below 1 s
+    // started at 0, took 10 s, refresh 60 s (target 50 s): next start at 40 s, now is 10 s → 30 s away
+    expect(nextDelayMs(0, 10_000, 60, 10_000)).toBe(30_000);
+    expect(nextDelayMs(1_000, 0, 60, 1_000)).toBe(50_000);
+    // a cycle as long as the target (or longer) means: start again almost at once
+    expect(nextDelayMs(0, 50_000, 60, 50_000)).toBe(MIN_DELAY_MS);
     expect(nextDelayMs(0, 90_000, 60, 90_000)).toBe(MIN_DELAY_MS);
-    // an event written just after a cycle started is shown at the next cycle's end: start + refresh when durations are steady
+    expect(nextDelayMs(0, 0, 5, 0)).toBe(MIN_DELAY_MS);
+    // an event written just after a cycle started is shown at the next cycle's end: start + target when durations are steady,
+    // which leaves RENDER_MARGIN_S of the refresh for the browser to draw it
     const start = 5_000, d = 12_000, R = 60;
     const nextStart = start + d + nextDelayMs(start, d, R, start + d);
-    expect(nextStart + d - start).toBe(R * 1000);
+    expect(nextStart + d - start).toBe(targetStalenessMs(R));
+    expect(nextStart + d - start + RENDER_MARGIN_S * 1000).toBe(R * 1000);
   });
   it('says a cycle overran only when it took longer than the refresh', () => {
     expect(overran(60_000, 60)).toBe(false);
@@ -180,7 +187,7 @@ function makeRow(t: DashboardTemplate = ABCD, refresh = 60): DashboardRow {
 }
 
 interface Rec { guid: string; at: string | null; ok: boolean }
-function harness(opts: { refresh?: number; countDelayMs?: number } = {}) {
+function harness(opts: { refresh?: number; countDelayMs?: number; countThrows?: boolean } = {}) {
   const row = makeRow(ABCD, opts.refresh ?? 60);
   const records: Rec[] = [];
   const events: { outcome: string; data: Record<string, unknown>; actor: string | null }[] = [];
@@ -199,6 +206,7 @@ function harness(opts: { refresh?: number; countDelayMs?: number } = {}) {
   const pages = new PageService({
     store, root, pagesBase: base, eagerBuild: true, log, evidence,
     count: async (_b, f, from, to) => {
+      if (opts.countThrows) throw new Error('count boom secret-detail');
       active++;
       maxActive = Math.max(maxActive, active);
       await new Promise((r) => setTimeout(r, opts.countDelayMs ?? 1));
@@ -225,23 +233,46 @@ describe('refresh cycle', () => {
     await h.pages.stop();
   });
 
-  it('never overlaps cycles of one dashboard', async () => {
-    const h = harness({ countDelayMs: 20 });
+  it('never overlaps cycles of one dashboard, and requests that arrive while one is waiting join it', async () => {
+    const h = harness({ countDelayMs: 40 });
     h.pages.track(h.row, 60_000);
-    await Promise.all([1, 2, 3].map(() => h.pages.refreshNow(h.row.instance_guid, null)));
+    const first = h.pages.refreshNow(h.row.instance_guid, null); // runs now
+    await new Promise((r) => setTimeout(r, 10));
+    const joined = [1, 2, 3, 4].map(() => h.pages.refreshNow(h.row.instance_guid, null)); // one waiting cycle, shared
+    const results = await Promise.all([first, ...joined]);
     expect(h.max()).toBeLessThanOrEqual(4); // the four figures of one cycle at once, never two cycles
-    expect(h.records.length).toBe(3);
+    expect(h.records.length).toBe(2);
+    expect(results[1]).toBe(results[2]);
+    expect(results[3]).toEqual(results[1]);
+    await h.pages.stop();
+  });
+
+  it('writes dashboard.refreshed failed with data keys exactly {figures, ms} when counting throws, and refresh fails', async () => {
+    const h = harness({ countThrows: true });
+    h.pages.track(h.row, 60_000);
+    const err = await h.pages.refreshNow(h.row.instance_guid, OWNER).catch((e) => e);
+    expect(err).toBeInstanceOf(RefreshFailed);
+    expect((err as RefreshFailed).late).toBe(false);
+    expect(h.events).toHaveLength(1);
+    expect(h.events[0]!.outcome).toBe('failed');
+    expect(Object.keys(h.events[0]!.data).sort()).toEqual(['figures', 'ms']);
+    expect(h.records).toEqual([{ guid: h.row.instance_guid, at: null, ok: false }]);
     await h.pages.stop();
   });
 
   it('writes dashboard.refreshed failed and records ok=false when a cycle takes longer than refresh_seconds', async () => {
     const h = harness({ refresh: 0.01, countDelayMs: 30 });
     h.pages.track(h.row, 60_000);
-    const r = await h.pages.refreshNow(h.row.instance_guid, null);
+    const err = await h.pages.refreshNow(h.row.instance_guid, null).catch((e) => e);
+    expect(err).toBeInstanceOf(RefreshFailed);
+    expect((err as RefreshFailed).late).toBe(true);
+    expect(h.events).toHaveLength(1);
     expect(h.events[0]!.outcome).toBe('failed');
-    expect(h.events[0]!.data).toEqual({ figures: 4, ms: r.ms });
+    expect(Object.keys(h.events[0]!.data).sort()).toEqual(['figures', 'ms']);
+    expect(h.events[0]!.data.figures).toBe(4);
+    expect(h.records).toHaveLength(1);
     expect(h.records[0]!.ok).toBe(false);
-    expect(h.records[0]!.at).toBe(r.last_refreshed_at); // the data are new, so the page still reloads
+    expect(h.records[0]!.at).not.toBeNull(); // the data are new, so the page still reloads
     await h.pages.stop();
   });
 
@@ -293,6 +324,62 @@ describe('data sync', () => {
     expect(JSON.parse(readFileSync(join(data, 'manifest.json'), 'utf8'))).toEqual(manifest);
     expect(existsSync(join(data, 'figures', 'figure_7'))).toBe(false);
     await expect(syncData(staging, data, 3)).rejects.toThrow();
+  });
+});
+
+describe('withFileLock', () => {
+  const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
+
+  it('makes a second waiter wait until the first has released', async () => {
+    const lock = join(tempDir(), 'x.lock');
+    const order: string[] = [];
+    const a = withFileLock(lock, async () => {
+      order.push('a-start');
+      await sleep(150);
+      order.push('a-end');
+    }, 10);
+    await sleep(30);
+    const b = withFileLock(lock, async () => void order.push('b'), 10);
+    await Promise.all([a, b]);
+    expect(order).toEqual(['a-start', 'a-end', 'b']);
+    expect(existsSync(lock)).toBe(false);
+  });
+
+  it('is taken over from a holder whose pid now belongs to a process that started at another time, by exactly one of two waiters', async () => {
+    const lock = join(tempDir(), 'y.lock');
+    // this very pid, recorded with a start time long before this process started: the pid was reused
+    writeFileSync(lock, JSON.stringify({ token: 'old-holder', pid: process.pid, start: Date.now() - 10 * 86_400_000 }));
+    let takeovers = 0;
+    let active = 0;
+    let maxActive = 0;
+    let ran = 0;
+    const waiter = () =>
+      withFileLock(lock, async () => {
+        active++;
+        maxActive = Math.max(maxActive, active);
+        await sleep(40);
+        active--;
+        ran++;
+      }, 5, { onTakeover: () => void takeovers++ });
+    await Promise.all([waiter(), waiter()]);
+    expect(takeovers).toBe(1);
+    expect(ran).toBe(2);
+    expect(maxActive).toBe(1);
+    expect(existsSync(lock)).toBe(false);
+  });
+
+  it('is not taken over while its holder (this process, same start time) is alive', async () => {
+    const lock = join(tempDir(), 'z.lock');
+    let takeovers = 0;
+    let other!: Promise<string>;
+    let gotEarly = false;
+    await withFileLock(lock, async () => {
+      other = withFileLock(lock, async () => ((gotEarly = true), 'got'), 10, { onTakeover: () => void takeovers++ });
+      await sleep(150);
+    }, 10);
+    expect(gotEarly).toBe(false); // it waited the whole time the holder held the lock
+    expect(await other).toBe('got');
+    expect(takeovers).toBe(0);
   });
 });
 
@@ -373,6 +460,53 @@ describe('page routes', () => {
     const trav = await app.inject({ method: 'GET', url: `/pages/${h.row.slug}/data/..%2F..%2Fsite.json`, headers: { cookie } });
     expect(trav.statusCode).toBe(404);
     await h.pages.stop();
+  });
+
+  it('refuses a valid page cookie for another owner or another slug', async () => {
+    const { app, h } = await appWith(true);
+    const exp = Math.floor(Date.now() / 1000) + 600;
+    const OTHER = '22222222-2222-4222-8222-222222222222';
+    const forOtherOwner = signTicket({ k: 'session', sub: OTHER, slug: h.row.slug, exp }, secret);
+    const forOtherSlug = signTicket({ k: 'session', sub: OWNER, slug: '0193a000-0000-7000-8000-0000000000bb', exp }, secret);
+    const get = (url: string, c: string) => app.inject({ method: 'GET', url, headers: { cookie: `safi_page=${c}` } });
+    expect((await get(`/pages/${h.row.slug}/`, forOtherOwner)).statusCode).toBe(401);
+    expect((await get(`/pages/${h.row.slug}/data/manifest.json`, forOtherOwner)).statusCode).toBe(401);
+    expect((await get(`/pages/${h.row.slug}/`, forOtherSlug)).statusCode).toBe(401);
+    // a page that is not this Service's dashboard at all: 404, whatever the cookie
+    expect((await get('/pages/0193a000-0000-7000-8000-0000000000bb/', forOtherSlug)).statusCode).toBe(404);
+    await h.pages.stop();
+  });
+
+  it('rebuilds the ticket redirect from validated segments and never echoes raw input', async () => {
+    const { app, h } = await appWith(true);
+    const ticket = signTicket({ k: 'ticket', sub: OWNER, slug: h.row.slug, exp: Math.floor(Date.now() / 1000) + 100 }, secret);
+    const ok = await app.inject({ method: 'GET', url: `/pages/${h.row.slug}/a%20b/c?ticket=${ticket}` });
+    expect([ok.statusCode, ok.headers.location]).toEqual([303, `/pages/${h.row.slug}/a%20b/c`]);
+    for (const bad of ['..%2f..%2fx', 'a%5cb']) {
+      const r = await app.inject({ method: 'GET', url: `/pages/${h.row.slug}/${bad}?ticket=${ticket}` });
+      expect(r.statusCode).toBe(404);
+      expect(r.headers.location).toBeUndefined();
+      expect(r.headers['set-cookie']).toBeUndefined();
+    }
+    await h.pages.stop();
+  });
+
+  it('answers a refresh that overran with a 500 internal Problem and a refresh that threw with a 502 upstream-failed Problem', async () => {
+    const late = harness({ refresh: 0.01, countDelayMs: 30 });
+    const throws = harness({ countThrows: true });
+    for (const [h, status, type, title] of [
+      [late, 500, 'internal', 'The refresh took longer than refresh_seconds.'],
+      [throws, 502, 'upstream-failed', 'The refresh failed. It was recorded as failed.'],
+    ] as const) {
+      const { app } = buildApp({
+        authenticate: async () => OWNER, gateway: {} as never, store: { forCaller: () => ({ get: async () => h.row, insertOrGet: async () => { throw new Error('no'); }, lastRefreshedAt: async () => null }) },
+        publicUrl: 'http://x', pages: h.pages, pageTicketSecret: secret, testMode: () => true, logger: false,
+      });
+      const r = await app.inject({ method: 'POST', url: `/v1/dashboards/${h.row.instance_guid}/refresh`, headers: { authorization: 'Bearer owner-token' } });
+      expect([r.statusCode, r.json().type, r.json().title]).toEqual([status, type, title]);
+      expect(r.body).not.toContain('secret-detail');
+      await h.pages.stop();
+    }
   });
 
   it('gives no ticket to someone who does not own the dashboard', async () => {

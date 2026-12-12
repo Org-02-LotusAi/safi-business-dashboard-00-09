@@ -185,6 +185,7 @@ describe('A12 It changes', () => {
     let last = (await api('GET', `/v1/dashboards/${row.instance_guid}`)).json.last_refreshed_at as string | null;
     let shown = pageBefore;
     let dataAt = 0;
+    let drawnAt = 0;
     while (shown !== before + 1 && Date.now() - written < 90_000) {
       await new Promise((r) => setTimeout(r, 500));
       const now = (await api('GET', `/v1/dashboards/${row.instance_guid}`)).json.last_refreshed_at as string | null;
@@ -192,7 +193,10 @@ describe('A12 It changes', () => {
       last = now;
       await page.reload();
       shown = await pageValue(page);
-      if (shown === before + 1) dataAt = Date.parse(now!) - written;
+      if (shown === before + 1) {
+        dataAt = Date.parse(now!) - written;
+        drawnAt = Date.now() - written; // the figure as drawn in Chromium
+      }
       note(`last_refreshed_at changed; page shows ${shown}`);
     }
     const renderedAfter = Date.now() - written;
@@ -201,6 +205,9 @@ describe('A12 It changes', () => {
     expect(shown).toBe(before + 1);
     expect(dataAt).toBeGreaterThan(0);
     expect(dataAt).toBeLessThanOrEqual(row.refresh_seconds * 1000);
+    // The drawn figure, not just the data, is within refresh_seconds of the event (the schedule keeps RENDER_MARGIN_S for drawing).
+    expect(drawnAt).toBeGreaterThan(0);
+    expect(drawnAt).toBeLessThanOrEqual(row.refresh_seconds * 1000);
     await context.close();
   }, 25 * 60_000);
 });

@@ -126,7 +126,10 @@ export function registerPageRoutes(app: FastifyInstance, ctx: AppContext): void 
     try {
       return reply.code(200).send(await pages.refreshNow(row.instance_guid, userId));
     } catch (e) {
-      if (e instanceof RefreshFailed) throw upstreamFailed('The refresh failed. It was recorded as failed.');
+      if (e instanceof RefreshFailed) {
+        if (e.late) throw new HttpProblem(500, 'internal', 'The refresh took longer than refresh_seconds.');
+        throw upstreamFailed('The refresh failed. It was recorded as failed.');
+      }
       throw e;
     }
   });
@@ -171,9 +174,12 @@ export function registerPageRoutes(app: FastifyInstance, ctx: AppContext): void 
       if (!c || c.sub !== row.owner_id) throw new HttpProblem(401, 'not-signed-in', 'The page ticket is not valid or has expired.');
       const session = signTicket({ k: 'session', sub: c.sub, slug, exp: Math.floor(now / 1000) + SESSION_SECONDS }, secret);
       const cookie = `${COOKIE}=${session}; Path=${path}; Max-Age=${SESSION_SECONDS}; HttpOnly; SameSite=Strict${secure ? '; Secure' : ''}`;
-      // Drop the ticket from the address so it is not kept in history or sent on.
-      const rest = (req.params as Record<string, string>)['*'] ?? '';
-      return reply.code(303).header('set-cookie', cookie).header('cache-control', 'no-store').redirect(`${path}${rest}`, 303);
+      // Drop the ticket from the address so it is not kept in history or sent on. The target is rebuilt from validated,
+      // re-encoded segments; the raw request path is never echoed.
+      const checked = safeRest((req.params as Record<string, string>)['*'] ?? '');
+      if (checked === null) throw notFound('No such page.');
+      const target = checked.split('/').map(encodeURIComponent).join('/');
+      return reply.code(303).header('set-cookie', cookie).header('cache-control', 'no-store').redirect(`${path}${target}`, 303);
     }
     const ok = cookieValues(req, COOKIE).some((v) => {
       const c = verifyTicket(v, secret, { kind: 'session', slug }, now);

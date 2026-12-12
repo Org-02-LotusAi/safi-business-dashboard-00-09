@@ -59,14 +59,23 @@ export interface RefreshResult {
 }
 
 export class RefreshFailed extends Error {
-  constructor(what: string) {
+  /** True when the cycle ran to the end but took longer than refresh_seconds (recorded as failed). */
+  readonly late: boolean;
+  constructor(what: string, late = false) {
     super(`refresh: ${what}`);
     this.name = 'RefreshFailed';
+    this.late = late;
   }
 }
 
 interface Tracked {
+  /**
+   * A snapshot of the dashboard. It is valid for the life of the Service because Templates and dashboards are immutable
+   * (name, Template, refresh_seconds and owner never change after creation); only last_refreshed_at changes, and it is not read here.
+   */
   row: DashboardRow;
+  /** The cycle waiting for the one running, if any. Requests that arrive meanwhile join it instead of queuing another. */
+  pending: Promise<RefreshResult> | null;
   dir: string;
   /** The cycles of this dashboard, one after another (never overlapping). */
   chain: Promise<unknown>;
@@ -134,7 +143,7 @@ export class PageService {
   track(row: DashboardRow, firstDelayMs = 0): Tracked {
     const have = this.#byGuid.get(row.instance_guid);
     if (have) return have;
-    const t: Tracked = { row, dir: join(this.root, row.slug), chain: Promise.resolve(), timer: null, lastStartMs: 0, lastDurationMs: 0, prepared: false };
+    const t: Tracked = { row, dir: join(this.root, row.slug), chain: Promise.resolve(), pending: null, timer: null, lastStartMs: 0, lastDurationMs: 0, prepared: false };
     this.#byGuid.set(row.instance_guid, t);
     this.#bySlug.set(row.slug, t);
     if (!this.#stopped) this.#arm(t, firstDelayMs);
@@ -182,7 +191,7 @@ export class PageService {
     return this.#building === slug || this.#buildQueue.includes(slug);
   }
 
-  /** refresh_dashboard: run one cycle now (after any running one) and return its result. Throws RefreshFailed. */
+  /** refresh_dashboard: run one cycle now (after any running one; concurrent requests share one waiting cycle) and return its result. Throws RefreshFailed. */
   refreshNow(instanceGuid: string, actorGuid: string | null): Promise<RefreshResult> {
     const t = this.#byGuid.get(instanceGuid);
     if (!t) return Promise.reject(new RefreshFailed('dashboard is not tracked'));
@@ -212,7 +221,13 @@ export class PageService {
   }
 
   #queueCycle(t: Tracked, actor: string | null): Promise<RefreshResult> {
-    const run = t.chain.catch(() => undefined).then(() => this.#cycle(t, actor));
+    // A cycle already waiting to start will count after this request was made, so this request joins it.
+    if (t.pending) return t.pending;
+    const run: Promise<RefreshResult> = t.chain.catch(() => undefined).then(() => {
+      t.pending = null;
+      return this.#cycle(t, actor);
+    });
+    t.pending = run;
     t.chain = run.catch(() => undefined);
     return run;
   }
@@ -255,18 +270,23 @@ export class PageService {
       const ms = Date.now() - startMs;
       const at = this.#now().toISOString();
       const late = overran(ms, row.refresh_seconds);
+      t.lastStartMs = startMs;
+      t.lastDurationMs = ms;
+      // A cycle that overran is a failed cycle everywhere: the store (ok=false, the data are new so last_refreshed_at moves), the
+      // event, and the caller of refresh_dashboard.
       await this.#o.store.recordRefresh(row.instance_guid, at, !late);
       if (late) {
         this.#o.log.warn(
           { dashboard: row.instance_guid, ms, refresh_seconds: row.refresh_seconds },
           'refresh took longer than refresh_seconds; the Template needs a longer refresh (Open point 3)',
         );
+        await this.#event(row, 'failed', figures.length, ms, actor);
+        throw new RefreshFailed('took longer than refresh_seconds', true);
       }
-      await this.#event(row, late ? 'failed' : 'ok', figures.length, ms, actor);
-      t.lastStartMs = startMs;
-      t.lastDurationMs = ms;
+      await this.#event(row, 'ok', figures.length, ms, actor);
       return { dashboard_guid: row.instance_guid, figures: figures.length, ms, last_refreshed_at: at };
     } catch (e) {
+      if (e instanceof RefreshFailed && e.late) throw e; // already recorded
       const ms = Date.now() - startMs;
       t.lastStartMs = startMs;
       t.lastDurationMs = ms;

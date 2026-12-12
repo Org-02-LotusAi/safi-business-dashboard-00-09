@@ -2,11 +2,14 @@
 // Running Evidence (the CLI of the pinned @evidence-dev/evidence in packages/pages-base, never modified) and moving its output.
 // Evidence is run with the Service's own Node and a short allow-list of environment variables, so no secret of the Service can
 // reach a build or a data file. Its output is kept only as the last lines, for the log when a run fails.
-import { spawn, type ChildProcess } from 'node:child_process';
+import { execFile, spawn, type ChildProcess } from 'node:child_process';
+import { promisify } from 'node:util';
 import { existsSync } from 'node:fs';
-import { copyFile, mkdir, readdir, readFile, rename, rm, stat, writeFile } from 'node:fs/promises';
+import { copyFile, link, mkdir, readdir, readFile, rename, rm, stat, writeFile } from 'node:fs/promises';
 import { dirname, join, relative, resolve, sep } from 'node:path';
 import { randomUUID } from 'node:crypto';
+
+const execFileAsync = promisify(execFile);
 
 /** Environment variables an Evidence run may see (everything else, every secret included, is left out). */
 const ENV_ALLOW = [
@@ -135,8 +138,10 @@ interface Manifest {
 }
 
 /**
- * Copy the data Evidence wrote into `staging` to the folder the page reads (`data`), each file atomically and the manifest last,
- * then remove files the new manifest no longer names. Expects exactly figures.figure_1..figure_<figures>.
+ * Copy the data Evidence wrote into `staging` to the folder the page reads (`data`): each file is replaced by an atomic rename
+ * (a reader sees one file's old or new content, never part of it) and the manifest is replaced last, then files the new manifest
+ * no longer names are removed. The sync as a whole is NOT atomic: a reader that loads files while it runs may briefly see some
+ * figures from the old cycle and some from the new one. The next page load (on the next last_refreshed_at) is consistent. Expects exactly figures.figure_1..figure_<figures>.
  * The manifest's entries (static/data/<source>/<table>/<table>.parquet) are kept as Evidence wrote them: the page resolves
  * them against its own data address, so they need no content hash, and the page is served with Cache-Control: no-store.
  */
@@ -211,35 +216,130 @@ export function inside(root: string, child: string): string | null {
   return p === r || p.startsWith(r + sep) ? p : null;
 }
 
+const OWN_START_MS = Date.now() - process.uptime() * 1000;
+/** How far a recorded process start time may differ from the operating system's before the pid is a different process. */
+const START_TOLERANCE_MS = 5000;
+/** A lock file that is not ours in format is stale once it is this old. */
+const UNREADABLE_LOCK_STALE_MS = 30_000;
+
+/** When process `pid` started (ms since epoch), or null if it cannot be found out. */
+export async function processStartMs(pid: number): Promise<number | null> {
+  if (pid === process.pid) return OWN_START_MS;
+  if (!Number.isInteger(pid) || pid <= 0) return null;
+  try {
+    const [cmd, args] =
+      process.platform === 'win32'
+        ? ['powershell.exe', ['-NoProfile', '-NonInteractive', '-Command', `(Get-Process -Id ${pid} -ErrorAction Stop).StartTime.ToUniversalTime().ToString('o')`]]
+        : ['ps', ['-o', 'lstart=', '-p', String(pid)]];
+    const { stdout } = await execFileAsync(cmd as string, args as string[], { timeout: 10_000, windowsHide: true, env: { ...process.env, LC_ALL: 'C' } });
+    const ms = Date.parse(stdout.trim());
+    return Number.isNaN(ms) ? null : ms;
+  } catch {
+    return null;
+  }
+}
+
+interface LockInfo {
+  token: string;
+  pid: number;
+  start: number;
+}
+
+function parseLock(text: string): LockInfo | null {
+  try {
+    const o = JSON.parse(text) as Partial<LockInfo>;
+    return typeof o.token === 'string' && Number.isInteger(o.pid) && (o.pid as number) > 0 && typeof o.start === 'number'
+      ? { token: o.token, pid: o.pid as number, start: o.start }
+      : null;
+  } catch {
+    return null;
+  }
+}
+
+/** True when the process that wrote the lock is gone, or its pid now belongs to a process that started at another time. */
+async function holderIsGone(info: LockInfo): Promise<boolean> {
+  try {
+    process.kill(info.pid, 0);
+  } catch (k) {
+    if ((k as { code?: string }).code !== 'EPERM') return true;
+  }
+  const started = await processStartMs(info.pid);
+  return started !== null && Math.abs(started - info.start) > START_TOLERANCE_MS;
+}
+
 /**
- * Run `fn` holding a lock file (created exclusively, holding this process's pid). Another Service process on the same machine
- * waits for it; a lock left by a process that is gone is taken over. Keeps two Services from building in pages-base at once.
+ * Run `fn` holding a lock file. The lock is created complete (a unique token, the pid and the process start time, written to a
+ * temporary file and hard-linked into place, which fails if the lock exists), so no one ever sees a half-written lock. Another
+ * process on the same machine waits for it. A lock whose holder is gone (no such pid, or the pid now belongs to a process that
+ * started at another time) is taken over atomically: a waiter first renames the stale lock to a name of its own, and only one
+ * renamer can win; it then checks that what it moved is what it judged stale (if it moved a live lock someone made in between,
+ * it puts it back) and retries the exclusive create. Keeps two Services from building in pages-base at once.
  */
-export async function withFileLock<T>(lockFile: string, fn: () => Promise<T>, pollMs = 2000): Promise<T> {
+export async function withFileLock<T>(
+  lockFile: string,
+  fn: () => Promise<T>,
+  pollMs = 2000,
+  hooks: { onTakeover?: () => void } = {},
+): Promise<T> {
   await mkdir(dirname(lockFile), { recursive: true });
+  const token = randomUUID();
+  const content = JSON.stringify({ token, pid: process.pid, start: Math.round(OWN_START_MS) } satisfies LockInfo);
+  const wait = (): Promise<void> => new Promise((r) => setTimeout(r, pollMs));
   for (;;) {
+    const tmp = `${lockFile}.${randomUUID()}.tmp`;
+    let created = false;
     try {
-      await writeFile(lockFile, String(process.pid), { flag: 'wx' });
-      break;
-    } catch (e) {
-      if ((e as { code?: string }).code !== 'EEXIST') throw e;
-      const pid = Number(await readFile(lockFile, 'utf8').catch(() => ''));
-      let alive = false;
-      if (Number.isInteger(pid) && pid > 0) {
-        try {
-          process.kill(pid, 0);
-          alive = true;
-        } catch (k) {
-          alive = (k as { code?: string }).code === 'EPERM';
+      await writeFile(tmp, content);
+      try {
+        await link(tmp, lockFile);
+        created = true;
+      } catch (e) {
+        const code = (e as { code?: string }).code;
+        if (code !== 'EEXIST') {
+          // the file system cannot hard-link: create exclusively instead
+          try {
+            await writeFile(lockFile, content, { flag: 'wx' });
+            created = true;
+          } catch (e2) {
+            if ((e2 as { code?: string }).code !== 'EEXIST') throw e2;
+          }
         }
       }
-      if (!alive) await rm(lockFile, { force: true });
-      else await new Promise((r) => setTimeout(r, pollMs));
+    } finally {
+      await rm(tmp, { force: true });
     }
+    if (created) break;
+
+    const text = await readFile(lockFile, 'utf8').catch(() => null);
+    if (text === null) continue; // released while we looked: try again at once
+    const info = parseLock(text);
+    let stale: boolean;
+    if (info) stale = await holderIsGone(info);
+    else stale = Date.now() - (await stat(lockFile).then((s) => s.mtimeMs, () => Date.now())) > UNREADABLE_LOCK_STALE_MS;
+    if (!stale) {
+      await wait();
+      continue;
+    }
+    const mine = `${lockFile}.stale.${randomUUID()}`;
+    try {
+      await rename(lockFile, mine);
+    } catch (e) {
+      if ((e as { code?: string }).code !== 'ENOENT') await wait(); // ENOENT: another waiter won the takeover
+      continue;
+    }
+    const moved = await readFile(mine, 'utf8').catch(() => null);
+    if (moved === text) {
+      hooks.onTakeover?.();
+    } else {
+      // between our read and our rename the stale lock was taken over and a live one made: put the live one back if we can
+      await link(mine, lockFile).catch(() => undefined);
+    }
+    await rm(mine, { force: true });
   }
   try {
     return await fn();
   } finally {
-    await rm(lockFile, { force: true });
+    const now = await readFile(lockFile, 'utf8').catch(() => null);
+    if (now === content) await rm(lockFile, { force: true }); // never remove a lock that someone else holds
   }
 }
