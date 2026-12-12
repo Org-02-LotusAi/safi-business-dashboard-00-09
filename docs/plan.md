@@ -17,7 +17,7 @@ Supplied contract files live unchanged in `spec/`. JSON Schema is the source of 
    - `config/businesses.json` (business id → ClickHouse database name, read-user name, env var holding that user's password) and `config/business/*.business.json` (business descriptions, pass `spec/business.schema.json`)
    - `templates/` our extra Templates (second business template, test fixtures)
    - `infra/` docker-compose (ClickHouse, LiteLLM), `infra/clickhouse/bootstrap.ts` (databases, users, grants), `infra/litellm/config.yaml`
-   - `supabase/` CLI project (config.toml, migrations)
+   - `supabase/` CLI project (config.jsonc — CLI 3.6.0 reads JSONC — and migrations)
    - `packages/gateway-standin/` dev-only stand-in Gateway (instantiation.openapi.yaml, 4 ops)
    - `packages/service/` the back end (all 6 operations, refresh timer, Evidence page builds, serves the web app)
    - `packages/pages-base/` the Evidence project skeleton copied per dashboard
